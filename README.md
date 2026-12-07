@@ -47,5 +47,5 @@ Every binary patch checks the original instruction first and refuses any other b
 
 ## Versions
 
-- `v1.0-120hz`: UMod content on the 64-bit engine + 120 Hz fix
-- `v1.1-declutter`: + ad, promo and daily-mission UI removed
+- `v1.1-declutter` (tag): UMod content on the 64-bit engine, 120 Hz fix, ad/promo/daily-mission UI removed.
+  This is the restore point before the UI modernization work.
