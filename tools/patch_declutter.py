@@ -54,6 +54,23 @@ DISABLE = {
     8258: (0xCCF078, 0xCC293C, "ItemHomeHallPlay   pianist challenge card"),
 }
 
+# JNI "canShow..." ad/promo queries (bool wrappers: stp x29,x30; mov x29,sp; ...) -> `mov w0, #0; ret`
+PROLOGUE, RET_FALSE = (0xA9BF7BFD, 0x910003FD), (0x52800000, 0xD65F03C0)
+NEVER_SHOW = {
+    0x673E68: "canShowResultCard        result-screen remove-ads / promo card",
+    0x673BF4: "canShowResultSmallVideo  result-screen watch-ad button",
+    0x673BC8: "canShowSettingSmallVideo settings watch-ad button",
+    0x673D2C: "canShowBanner            banner ads",
+    0x673E20: "canShowInsertScreen      interstitial ads",
+    0x673DAC: "canShowOpenScreen        splash ads",
+}
+
+# void calls that build promo nodes -> nop
+NOP, NOP_CALLS = 0xD503201F, {
+    0x978E18: (0x97784C, "UINewGuideResult: result-screen 'Remove interstitial / Buy' card"),
+    0xDA3C7C: (0xDB0CF0, "UIResult: result-screen 'Remove interstitial / Buy' card"),
+}
+
 
 def bl_target(word, va):
     assert word >> 26 == 0b100101, f"{va:#x}: not a bl ({word:#010x})"
@@ -71,6 +88,18 @@ def main(src, dst):
         assert bl_target(word, at) == fn, f"{cid}: bl at {at:#x} targets {bl_target(word, at):#x}, expected {fn:#x}"
         struct.pack_into("<I", f, at, MOV_X0_XZR)
         print(f"{cid}: {at:#x} disabled  {what}")
+    for at, what in NEVER_SHOW.items():
+        words = struct.unpack_from("<II", f, at)
+        if words == RET_FALSE: continue
+        assert words == PROLOGUE, f"{at:#x}: unexpected prologue {words}"
+        struct.pack_into("<II", f, at, *RET_FALSE)
+        print(f"{at:#x}: returns false  {what}")
+    for at, (fn, what) in NOP_CALLS.items():
+        word = struct.unpack_from("<I", f, at)[0]
+        if word == NOP: continue
+        assert bl_target(word, at) == fn, f"{at:#x}: expected bl {fn:#x}"
+        struct.pack_into("<I", f, at, NOP)
+        print(f"{at:#x}: call removed  {what}")
     open(dst, "wb").write(f)
 
 

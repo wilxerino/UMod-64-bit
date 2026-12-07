@@ -1,9 +1,12 @@
 #!/bin/bash
 # Build UMod content on official Piano Tiles 2 3.1.0.1132 (64-bit) with the 120 Hz speed fix.
-# usage: build.sh OFFICIAL.apk UMOD.apk OUT.apk
+# usage: build.sh OFFICIAL.apk UMOD.apk OUT.apk [normal | THEME | BG_HEX[:BG2_HEX] TILE_HEX]   (see modernize_assets.py)
+#   normal = original look (ads/promos still removed, 120 Hz fix); anything else = competitive mode with that theme
+# Needs Pillow for the theme step: PYTHON=/path/to/venv/bin/python (default python3).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-OFFICIAL="$1" UMOD="$2" OUT="$3"
+OFFICIAL="$1" UMOD="$2" OUT="$3"; shift 3
+PY="${PYTHON:-python3}"
 BT="$HOME/Library/Android/sdk/build-tools/37.0.0"
 export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home
 WORK="$(mktemp -d)"; trap 'rm -rf -- "${WORK:?}"' EXIT
@@ -18,7 +21,9 @@ if [ ! -f "$KS" ]; then
 fi
 
 python3 -I "$HERE/merge_umod.py" "$OFFICIAL" "$UMOD" "$WORK/merged0.apk"
-python3 -I "$HERE/declutter_assets.py" "$WORK/merged0.apk" "$WORK/merged.apk"
+python3 -I "$HERE/declutter_assets.py" "$WORK/merged0.apk" "$WORK/merged1.apk"
+if [ "${1:-}" = normal ]; then mv "$WORK/merged1.apk" "$WORK/merged.apk"  # original look, no comp restyle
+else "$PY" -I "$HERE/modernize_assets.py" "$WORK/merged1.apk" "$WORK/merged.apk" "$@"; fi
 unzip -q -o "$OFFICIAL" "$LIB" -d "$WORK/orig"
 python3 -I "$HERE/patch_120hz.py" "$WORK/orig/$LIB" "$WORK/lib120.so"
 python3 -I "$HERE/patch_declutter.py" "$WORK/lib120.so" "$WORK/libcocos2dcpp.so" >/dev/null
