@@ -1,4 +1,5 @@
 *.apk
+!UMod 1.9b.apk
 *.idsig
 *.jks
 *.pass

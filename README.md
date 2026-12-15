@@ -4,7 +4,7 @@ Build scripts that port **Piano Tiles 2: UMod 1.9b** onto the official 64-bit
 **Piano Tiles 2 3.1.0.1132** engine so it runs on 64-bit-only phones (tested on a
 Galaxy S24 Ultra, One UI 8.5 / Android 16), with a 120 Hz speed fix and a decluttered UI.
 
-This repo holds **no game files**. You supply both APKs; the scripts rebuild the result.
+`UMod 1.9b.apk` is included in this repo as a mirror. Supply `piano-tiles-2-3-1-0-1132.apk`; the scripts rebuild the result.
 
 ## Build
 
