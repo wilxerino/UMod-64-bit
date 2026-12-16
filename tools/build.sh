@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build UMod content on official Piano Tiles 2 3.1.0.1132 (64-bit) with the 120 Hz speed fix.
 # usage: build.sh OFFICIAL.apk UMOD.apk OUT.apk [normal | THEME | BG_HEX[:BG2_HEX] TILE_HEX]   (see modernize_assets.py)
-#   normal = original look (ads/promos still removed, 120 Hz fix); anything else = competitive mode with that theme
+#   normal (default) = original look (ads/promos removed, 120 Hz fix); anything else = competitive mode with that theme
 # Needs Pillow for the theme step: PYTHON=/path/to/venv/bin/python (default python3).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -22,7 +22,7 @@ fi
 
 python3 -I "$HERE/merge_umod.py" "$OFFICIAL" "$UMOD" "$WORK/merged0.apk"
 python3 -I "$HERE/declutter_assets.py" "$WORK/merged0.apk" "$WORK/merged1.apk"
-if [ "${1:-}" = normal ]; then mv "$WORK/merged1.apk" "$WORK/merged.apk"  # original look, no comp restyle
+if [ "${1:-normal}" = normal ]; then mv "$WORK/merged1.apk" "$WORK/merged.apk"  # original look, no comp restyle
 else "$PY" -I "$HERE/modernize_assets.py" "$WORK/merged1.apk" "$WORK/merged.apk" "$@"; fi
 unzip -q -o "$OFFICIAL" "$LIB" -d "$WORK/orig"
 python3 -I "$HERE/patch_120hz.py" "$WORK/orig/$LIB" "$WORK/lib120.so"

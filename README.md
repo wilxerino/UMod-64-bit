@@ -12,14 +12,13 @@ Requirements (macOS): Python 3 (+ Pillow for competitive mode), Android SDK buil
 JDK 25 (Homebrew `openjdk@25`).
 
 ```bash
-tools/build.sh piano-tiles-2-3-1-0-1132.apk "UMod 1.9b.apk" out.apk normal         # original look
-PYTHON=venv/bin/python tools/build.sh ... out.apk dark                               # competitive mode, preset
-PYTHON=venv/bin/python tools/build.sh ... out.apk 000000:101018 ff8800               # custom board bg (top:bottom) + tile
+tools/build.sh piano-tiles-2-3-1-0-1132.apk "UMod 1.9b.apk" out.apk                  # default 64-bit UMod (original look)
+PYTHON=venv/bin/python tools/build.sh ... out.apk dark                               # optional competitive theme
+PYTHON=venv/bin/python tools/build.sh ... out.apk 000000:101018 ff8800               # optional custom board bg + tile
 ```
 
-Competitive presets: `light` (default: cool gray board, black tiles), `paper` (white board, near-black tiles),
-`dark` (black board, cyan tiles), `neon` (black board, magenta tiles), `amber` (black board, amber tiles),
-`slate` (dark slate board, white tiles).
+Default build (`normal`): Piano Tiles 2 + UMod songs with the original look, 120 Hz speed fix, and ad/promo removal.
+Optional competitive presets: `light`, `paper`, `dark`, `neon`, `amber`, `slate`.
 
 Normal and competitive builds are signed with the same key, so switching is just installing the other APK:
 it updates in place and keeps your progress.
