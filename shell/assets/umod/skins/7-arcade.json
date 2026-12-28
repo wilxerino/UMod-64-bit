@@ -1,0 +1,22 @@
+{
+ "name": "Arcade",
+ "tile": "#12121C",
+ "tileBorder": 0.045,
+ "tileEdge": "#FF3FA4",
+ "board": "#12121C",
+ "board2": "#1D1B38",
+ "line": "#34346A",
+ "holdHead": "#12121C",
+ "holdBody": "#3A1E52",
+ "holdMark": "#4DF0FF",
+ "holdOn": "#4DF0FF",
+ "hit": "#4DF0FF",
+ "miss": "#FF3B3B",
+ "tileRadius": 0.08,
+ "tileGap": 0.07,
+ "accent": "#FF3FA4",
+ "bg": "#15152A",
+ "radius": 2,
+ "slant": 0.34,
+ "weight": 3
+}

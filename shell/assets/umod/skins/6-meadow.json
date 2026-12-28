@@ -1,0 +1,20 @@
+{
+ "name": "Meadow",
+ "tile": "#1F4D37",
+ "board": "#F2F6DF",
+ "board2": "#D5E6B8",
+ "line": "#B4CB93",
+ "holdHead": "#1F4D37",
+ "holdBody": "#5E9272",
+ "holdMark": "#FFF27A",
+ "holdOn": "#F08A4B",
+ "hit": "#F08A4B",
+ "miss": "#D83A3A",
+ "tileRadius": 0.18,
+ "tileGap": 0.05,
+ "accent": "#1F6B47",
+ "bg": "#E9F0D6",
+ "radius": 16,
+ "slant": 0.08,
+ "surface": 0.94
+}

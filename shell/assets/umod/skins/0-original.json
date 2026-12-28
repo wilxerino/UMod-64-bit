@@ -1,0 +1,23 @@
+{
+ "name": "Original",
+ "tile": "#000000",
+ "tileRadius": 0,
+ "tileGap": 0.01,
+ "board": "#8FC4FF",
+ "board2": "#6E95FF",
+ "boardGrad": true,
+ "boardDim": 0,
+ "line": "#FFFFFF",
+ "lineWidth": 0.8,
+ "holdHead": "#000000",
+ "holdBody": "#1C86E0",
+ "holdMark": "#17F3FF",
+ "holdOn": "#4AB4FF",
+ "holdLabel": "#009CEE",
+ "hit": "#23D3F5",
+ "miss": "#EF5A5A",
+ "accent": "#4AB4FF",
+ "bg": "#122347",
+ "radius": 8,
+ "slant": 0.1
+}

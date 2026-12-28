@@ -1,0 +1,22 @@
+{
+ "name": "Night swim",
+ "tile": "#3BE0C8",
+ "tileGrad": true,
+ "tile2": "#1B9DB5",
+ "board": "#07161F",
+ "board2": "#0D2A38",
+ "line": "#1D4657",
+ "holdHead": "#3BE0C8",
+ "holdBody": "#17586A",
+ "holdMark": "#F4FFFD",
+ "holdOn": "#FFB86B",
+ "hit": "#F4FFFD",
+ "miss": "#FF5D73",
+ "tileRadius": 0.12,
+ "tileGap": 0.05,
+ "tileGloss": 0.25,
+ "accent": "#3BE0C8",
+ "bg": "#08202B",
+ "radius": 12,
+ "slant": 0.12
+}

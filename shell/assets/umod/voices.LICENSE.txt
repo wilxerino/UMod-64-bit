@@ -1,0 +1,25 @@
+voices.bin holds the weights of a small network of our own that hears which pitch is sung in a recording (VoicesNet.java).
+It was trained from random weights on the recordings below, all under the Creative Commons Attribution 4.0 International
+licence (https://creativecommons.org/licenses/by/4.0/). They were cut, resampled, pitch-shifted, filtered and mixed with
+each other for training; none of the recordings is part of this app. The authors do not endorse it.
+
+University of Rochester Audio-Visual Solo Singing Performance (URSing) Dataset 1.0
+  Bochen Li, Yuxuan Wang, Zhiyao Duan. https://doi.org/10.5281/zenodo.6404999
+VocalSet: A Singing Voice Dataset 1.1
+  Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo. https://doi.org/10.5281/zenodo.1203819
+vocadito: A dataset of solo vocals with f0, note, and lyric annotations
+  Rachel Bittner, Katherine Pasalo, Juan José Bosch, Gabriel Meseguer Brocal, David Rubinstein. https://doi.org/10.5281/zenodo.5578807
+BabySlakh
+  Ethan Manilow, Gordon Wichern, Prem Seetharaman, Jonathan Le Roux. https://doi.org/10.5281/zenodo.4603870
+Slakh2100-redux
+  Ethan Manilow, Gordon Wichern, Prem Seetharaman, Jonathan Le Roux. https://doi.org/10.5281/zenodo.7708270
+Lakh MIDI Dataset (clean subset)
+  Colin Raffel. https://colinraffel.com/projects/lmd/
+GuitarSet: A Dataset for Guitar Transcription
+  Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye, Juan P. Bello. https://doi.org/10.5281/zenodo.3371780
+
+Soundfonts that played the Lakh MIDI files for training: FluidR3_GM (MIT License, Frank Wen) and GeneralUser GS (GeneralUser GS
+License v2.0, S. Christian Collins, https://schristiancollins.com/generaluser.php).
+
+The pitches it learned from were measured in the solo voices with a pitch tracker (YIN) written for this purpose. No other model's
+weights or output (RMVPE's in particular) and no recording under a non-commercial licence went into the weights.

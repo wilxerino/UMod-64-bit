@@ -1,0 +1,21 @@
+{
+ "name": "Ember",
+ "tile": "#FF7A3D",
+ "tileGrad": true,
+ "tile2": "#D9342B",
+ "board": "#1A0F0D",
+ "board2": "#2B1512",
+ "line": "#4B2A24",
+ "holdHead": "#FF7A3D",
+ "holdBody": "#7A2C22",
+ "holdMark": "#FFE3C2",
+ "holdOn": "#FFD166",
+ "hit": "#FFD166",
+ "miss": "#F5F0EC",
+ "tileRadius": 0.04,
+ "tileGap": 0.03,
+ "accent": "#FF7A3D",
+ "bg": "#2A1512",
+ "radius": 4,
+ "slant": 0.26
+}

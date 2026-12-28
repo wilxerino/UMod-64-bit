@@ -1,0 +1,24 @@
+listen.bin holds the weights of a small polyphonic note-transcription network of our own (umod.make.Listen,
+defined and packed by tools/listen_model.py). It was trained from random weights on the datasets below, all under
+licences that permit commercial and non-commercial redistribution of derived works. Audio from these sources was
+cut, resampled, pitch-shifted, equalised and remixed for training; none of the recordings or soundfonts is included
+in this app. The authors do not endorse it.
+
+Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/):
+- Slakh2100-redux
+  Ethan Manilow, Gordon Wichern, Prem Seetharaman, Jonathan Le Roux. https://doi.org/10.5281/zenodo.7708270
+- Lakh MIDI Dataset (clean subset)
+  Colin Raffel. https://colinraffel.com/projects/lmd/
+- GuitarSet: A Dataset for Guitar Transcription
+  Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye, Juan P. Bello. https://doi.org/10.5281/zenodo.3371780
+- vocadito: A dataset of solo vocals with f0, note, and lyric annotations
+  Rachel Bittner, Katherine Pasalo, Juan José Bosch, Gabriel Meseguer Brocal, David Rubinstein.
+  https://doi.org/10.5281/zenodo.5578807
+- VocalSet: A Singing Voice Dataset 1.1
+  Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo. https://doi.org/10.5281/zenodo.1203819
+
+Soundfonts used to render Lakh MIDI clips for training:
+- FluidR3_GM (MIT License, Frank Wen)
+- GeneralUser GS (GeneralUser GS License v2.0, S. Christian Collins, https://schristiancollins.com/generaluser.php)
+
+No recordings under non-commercial licences (e.g. RWC, MAESTRO) and no third-party model weights went into listen.bin.

@@ -1,0 +1,21 @@
+{
+ "name": "Ivory",
+ "tile": "#1B1B1F",
+ "board": "#FFFFFF",
+ "board2": "#ECECF0",
+ "boardGrad": true,
+ "line": "#C9C9D2",
+ "holdHead": "#1B1B1F",
+ "holdBody": "#55565F",
+ "holdMark": "#FFFFFF",
+ "holdOn": "#2F6BFF",
+ "hit": "#2F6BFF",
+ "miss": "#E5383B",
+ "tileRadius": 0,
+ "tileGap": 0,
+ "accent": "#2456E6",
+ "bg": "#F1F1F4",
+ "radius": 3,
+ "slant": 0.14,
+ "surface": 0.96
+}

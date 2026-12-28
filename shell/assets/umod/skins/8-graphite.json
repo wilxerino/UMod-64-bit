@@ -1,0 +1,23 @@
+{
+ "name": "Graphite",
+ "tile": "#D9DDE3",
+ "tileGrad": true,
+ "tile2": "#A9B0BB",
+ "board": "#23272D",
+ "board2": "#1A1D22",
+ "line": "#3A4049",
+ "holdHead": "#D9DDE3",
+ "holdBody": "#6A727E",
+ "holdMark": "#23272D",
+ "holdOn": "#8FC7FF",
+ "hit": "#8FC7FF",
+ "miss": "#FF6B5E",
+ "tileRadius": 0.05,
+ "tileGap": 0.03,
+ "effects": false,
+ "accent": "#AFC3DA",
+ "bg": "#22262C",
+ "radius": 6,
+ "slant": 0,
+ "weight": 1
+}

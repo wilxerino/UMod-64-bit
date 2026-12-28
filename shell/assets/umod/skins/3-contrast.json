@@ -1,0 +1,23 @@
+{
+ "name": "High contrast",
+ "tile": "#FFFFFF",
+ "board": "#000000",
+ "board2": "#000000",
+ "boardGrad": false,
+ "line": "#FFFFFF",
+ "lineWidth": 2,
+ "holdHead": "#FFFFFF",
+ "holdBody": "#9A9A9A",
+ "holdMark": "#000000",
+ "holdOn": "#FFE600",
+ "hit": "#FFE600",
+ "miss": "#FF2020",
+ "tileRadius": 0,
+ "tileGap": 0.03,
+ "accent": "#FFE600",
+ "bg": "#000000",
+ "surface": 1,
+ "radius": 0,
+ "slant": 0,
+ "weight": 3
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Compiled by aapt2 into its own resource package (0x7e) and appended to the game's resources.arsc.
+     Only plain values are possible here: no files, no strings (see tools/shell_apk.py). -->
+<resources>
+    <style name="Umod" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#ff0b0c10</item>
+        <item name="android:colorBackground">#ff0b0c10</item>
+        <item name="android:colorPrimaryDark">#ff0b0c10</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#00000000</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowSplashScreenBackground">#ff0b0c10</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

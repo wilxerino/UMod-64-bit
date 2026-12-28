@@ -1,0 +1,23 @@
+{
+ "name": "Candy shop",
+ "tile": "#F2587F",
+ "tileGrad": true,
+ "tile2": "#F78FA7",
+ "tileGloss": 0.55,
+ "board": "#FFF6E8",
+ "board2": "#DDF3EE",
+ "line": "#CFE3DC",
+ "holdHead": "#F2587F",
+ "holdBody": "#F9B4C3",
+ "holdMark": "#FFFFFF",
+ "holdOn": "#38B7A8",
+ "hit": "#38B7A8",
+ "miss": "#5A3A46",
+ "tileRadius": 0.26,
+ "tileGap": 0.09,
+ "accent": "#D93A66",
+ "bg": "#FFF1E2",
+ "radius": 20,
+ "slant": 0.1,
+ "surface": 0.95
+}

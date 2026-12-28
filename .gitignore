@@ -7,3 +7,4 @@
 *.so
 __pycache__/
 .DS_Store
+!native/prebuilt/arm64-v8a/libumod.so
