@@ -56,6 +56,7 @@ constexpr uintptr_t kTextureCache = 0x1092AB4;  // Director::getTextureCache()
 constexpr uintptr_t kReloadTexture = 0x10C8D6C; // TextureCache::reloadTexture(const std::string&)
 constexpr uintptr_t kStateMachine = 0x4E9590;   // its instance; the current state is at +0x20
 constexpr uintptr_t kDrawSolidRect = 0x103175C; // DrawNode: (const Vec2&, const Vec2&, const Color4F&)
+constexpr uintptr_t kRelease = 0x10A1910;       // Ref::release()
 constexpr uintptr_t kFindUi = 0xD27BC4;         // UI manager: open UI by id
 constexpr uintptr_t kTouchBegin = 0xF05094, kTouchEnd = 0xF05110;  // JNI nativeTouchesBegin/End
 }  // namespace fn
@@ -64,14 +65,16 @@ constexpr uintptr_t kDataManager = 0x19353E0, kBattleField = 0x1936CA8;
 constexpr uintptr_t kHomeState = 0x17CB078;     // CGameHomeState vtable
 constexpr uintptr_t kDeviceClass = 0x193AE68;  // cached low-end device test: 1 low-end (fewer effects), 2 normal
 const char* const kEndRun = "observer_exitgame";  // notification that settles the run; ends in battleOver
+const char* const kKeepRun = "observer_keepgame";  // what a revive posts: the board goes back to the missed tile and waits
+constexpr int kRunning = 1, kRevived = 4;          // of the battle field's state at +0x48; 0 before the first tap
 constexpr int kUiBattle = 0x102, kUiRevive = 0x101C, kUiIntro = 0x105, kUiHome = 0x201;
 
 // ---- state shared with Java ----
 
-enum Phase { kBooting = -1, kIdle, kLoading, kWaiting, kPlaying, kPaused, kOver };
+enum Phase { kBooting = -1, kIdle, kLoading, kWaiting, kPlaying, kPaused, kOver, kMissed };  // kMissed: may be revived
 std::atomic<int> phase{kBooting}, mid{0}, score{0}, tiles{0}, level{0}, serial{0};
-std::atomic<float> tps{0}, maxTps{0}, progress{-1}, rate{1};
-std::atomic<bool> hideHud{true}, noEffects{true}, autoplay{false}, endless{false};
+std::atomic<float> tps{0}, maxTps{0}, progress{-1}, rate{1}, tileSpeed{1};
+std::atomic<bool> hideHud{true}, noEffects{true}, autoplay{false}, endless{false}, revive{false};
 float sinceLastTile = -1;  // seconds since a normal run hit its last tile; negative before that
 bool skipIntro = false;
 // A switch to a new board must finish before the next one starts, or the engine leaves the old state twice.
@@ -82,6 +85,8 @@ struct Request { int id = 0; std::string chart; std::vector<float> tempo; };
 Request queued;          // to start after the one now loading (id 0: none)
 std::vector<float> tempo;  // of the imported chart for every kTempoRows rows, relative to the host song's fixed speed
 constexpr int kTempoRows = 4;
+float rowsShown = 4;       // on the screen at once; fewer are taller and pass faster at the same song time
+constexpr float kTiles = 4;  // tap tiles on top of each other that fill the screen, whatever the height of a row
 float rowsDone = 0;        // how far the board has scrolled
 float tempoNow() {
     if (tempo.empty()) return 1;
@@ -219,6 +224,15 @@ void h_uiOpen(void* manager, int id) {
     // Everything else (home, results, shop, rewards, tips, ...) is the shell's business.
 }
 
+// Called a moment after a miss, when the board has shown it. The engine's own version opens its revive dialog if its
+// server settings and prices allow one, or settles the run.
+void h_missed(void*) {
+    if (phase != kPlaying && phase != kWaiting) return;
+    if (!revive || autoplay || sinceLastTile >= 0 || !tiles) { post(kEndRun); return; }
+    directorPaused() = true;
+    phase = kMissed;
+}
+
 void (*o_battleOver)(void*);
 void h_battleOver(void* settlement) {
     score = at<int>(settlement, 0x4C);
@@ -260,6 +274,19 @@ void h_hud(void* ui, void* info) {
 constexpr uintptr_t kSetTrialPowerUp = 0x73D514;
 void h_powerUpTutorial(void*) { call<void>(kSetTrialPowerUp, call<void*>(fn::kGameState), -1); }
 
+// Plays one note. The game's low piano samples are the loudest, and in an import they lie under a tune: umod.song.Preview
+// has the same numbers. Names: C-1 (capital, below c), c, c1 (middle c) and up.
+int (*o_note)(const char*, bool, float, float, float, float);
+int h_note(const char* path, bool loop, float pitch, float pan, float gain, float extra) {
+    const char* name = path ? strrchr(path, '/') : nullptr;
+    if (name && !tempo.empty()) {
+        if (*++name == '#') name++;
+        if (*name >= 'A' && *name <= 'G' && name[1] == '-') gain *= 0.6f;
+        else if (*name >= 'a' && *name <= 'g' && name[1] == '.') gain *= 0.75f;
+    }
+    return o_note(path, loop, pitch, pan, gain, extra);
+}
+
 bool h_spendEnergy(void*, int) { return true; }
 
 struct Vec { float x, y; };
@@ -275,8 +302,12 @@ void measureSpeed(void* layer) {
     static float lastY, lastTime;
     void* board = at<void*>(layer, 0x320);
     float y = toNode(board, {0, 0}).y, time = at<float>(layer, 0x384);
-    float moved = (y - lastY) / (winSize().y / 4), took = time - lastTime;
-    if (board == lastBoard && took > 0 && moved > 0 && moved < 8) {
+    float moved = (y - lastY) / (winSize().y / rowsShown), took = time - lastTime;
+    void* field = global(kBattleField);
+    if (field && at<int>(field, 0x48) > kRunning) {  // back to the missed tile, and the tempo with it
+        if (board == lastBoard && std::abs(moved) < 8) rowsDone = std::max(0.f, rowsDone + moved);
+        tps = 0;
+    } else if (board == lastBoard && took > 0 && moved > 0 && moved < 8) {
         rowsDone += moved;
         tps = moved / took * rate * tempoNow();
         if (tps > maxTps) maxTps = tps.load();
@@ -310,7 +341,7 @@ void step(void* board) {  // a BattleTableLayer
     Vec origin = toNode(board, {0, 0});
     void** row = at<void**>(board, 0x420);
     void** end = at<void**>(board, 0x428);
-    float y = 0, lane = win.x / 4;
+    float y = 0, lane = win.x / 4, tile = win.y / kTiles, rowHeight = win.y / rowsShown;
     bool present[4] = {};
     for (int n = 0; row != end && n < 12; row++, n++) {
         void* data = at<void*>(*row, 0x310);
@@ -320,11 +351,11 @@ void step(void* board) {  // a BattleTableLayer
             if (fingers[i].down && fingers[i].row == *row) present[i] = !fingers[i].hold || fingers[i].y < top;
         int mask = vcall<int>(data, 0x50), type = vcall<int>(data, 0x60);
         if (vcall<bool>(data, 0x70) || mask <= 0 || mask > 15) continue;
-        float press = std::max(bottom + win.y / 14, win.y * 0.12f);
-        if (press > win.y * 0.45f || press > top) continue;
+        float press = std::max(bottom + tile * 0.286f, win.y * 0.12f);
+        if (press > (phase == kWaiting ? std::max(tile, rowHeight) : tile) * 1.8f || press > bottom + std::max(height, tile)) continue;
         for (int i = 0; i < 4; i++) {
             if (!(mask >> i & 1) || fingers[i].down) continue;
-            fingers[i] = {true, height > win.y * 0.3f, *row, 0, (i + 0.5f) * lane, press};
+            fingers[i] = {true, height > rowHeight * 1.2f, *row, 0, (i + 0.5f) * lane, press};
             present[i] = true;
             send(fn::kTouchBegin, i, {fingers[i].x, press});
         }
@@ -402,10 +433,10 @@ void (*o_mainLoop)(void*);
 void h_mainLoop(void* director) {
     if (phase == kWaiting || phase == kPlaying) {
         void* field = global(kBattleField);
-        if (field && phase == kWaiting && at<int>(field, 0x48) == 1) { phase = kPlaying; progress = 0; }
+        if (field && phase == kWaiting && at<int>(field, 0x48) == kRunning) { phase = kPlaying; if (progress < 0) progress = 0; }
     }
     // Coming back to the app resumes the director
-    if (phase == kIdle || phase == kPaused || phase == kOver) directorPaused() = true;
+    if (phase == kIdle || phase == kPaused || phase == kOver || phase == kMissed) directorPaused() = true;
     o_mainLoop(director);
     if (boardOpen) {
         boardOpen = false;
@@ -461,6 +492,132 @@ template <class F> bool hookSlot(uintptr_t addr, F replacement, F* original) {
     return *original;
 }
 
+// ---- row and tile height ----
+
+// The battle field holds the rows on a screen as a whole number, 4, at +0x200. All the engine does with it is turn it
+// into a float and divide the screen's height by that (or take it from a number of rows). With these conversions
+// (scvtf sD, wN) made plain moves (fmov sD, wN) the field holds a float.
+constexpr uintptr_t kRowsUses[] = {
+    0x500768, 0x556fe8, 0x557118, 0x560e20, 0x5656e0, 0x565b94, 0x567de8, 0x56857c, 0x569064, 0x5692fc, 0x570918, 0x572ba0,
+    0x576628, 0x576cac, 0x577518, 0x577dd8, 0x5785c4, 0x578a5c, 0x57af08, 0x57b4b8, 0x57babc, 0x57ccd4, 0x57d1ac, 0x57d7f4,
+    0x57db68, 0x580b60, 0x5811bc, 0x583d00, 0x583dc4, 0x585cd4, 0x58905c, 0x589584, 0x58a3fc, 0x58a710, 0x58b120, 0x58b5ac,
+    0x58bc4c, 0x58c4d4, 0x58d564, 0x58df7c, 0x58f880, 0x592624, 0x593d24, 0x594fc4, 0x5962b4, 0x597334, 0x59a30c, 0x59ac8c,
+    0x59af3c, 0x59c450, 0x59c904, 0x59e6a4, 0x59ea08, 0x59eaf0, 0x59ee70, 0x5a02a0, 0x5a0f8c, 0x5a261c, 0x5a2a18, 0x5a3b2c,
+};
+// Tap tiles keep their height, a quarter of the screen: where they are made the engine gets that number instead. In
+// order: plain tiles, doubles, accompaniment, tiles of a row that has several, and the place of the last.
+constexpr uintptr_t kTileUses[] = {0x576cac, 0x58df7c, 0x57babc, 0x578a5c, 0x597334};
+// A tap a bit above a tile still counts for it. How far is a share of the screen's height, times the song's speed; a
+// row has to stay the same share of it, or on short tiles it covers the next one. Constants in the touch code.
+constexpr uintptr_t kTapSlack[] = {0x580F0C, 0x586A30};
+void setTapSlack() {
+    float slack = 0.125f / rowsShown;  // 1/32 with four rows
+    uint32_t bits;
+    memcpy(&bits, &slack, 4);
+    for (uintptr_t a : kTapSlack) if (at<uint32_t>((void*)base, a) != bits) hook::word((uint32_t*)(base + a), bits);
+}
+void showRows(void* field) { at<float>(field, 0x200) = rowsShown; }
+void (*o_fieldReset)(void*), *(*o_fieldNew)(void*);
+void h_fieldReset(void* field) { o_fieldReset(field); showRows(field); }
+void* h_fieldNew(void* field) { void* r = o_fieldNew(field); showRows(field); return r; }
+// Boards hand their rows to the next one through a cache, and a row sizes its tiles only when it is made. So a row
+// from a board with another height is deleted and a new one is made. The cache holds the only reference to each.
+void dropRow(void* row) {
+    // The engine never deletes rows, and it would crash: the destructor releases three nodes that only the plain
+    // init (vtable +0x688) makes. In other kinds of rows the fields were never set.
+    static struct { void* type; int references; } nobody{nullptr, 1 << 30};
+    if (at<uintptr_t>(at<void*>(row, 0), 0x688) != base + 0x576C58)
+        for (size_t node : {0x390, 0x398, 0x3A0}) at<void*>(row, node) = &nobody;
+    call<void>(fn::kRelease, row);
+}
+struct Made { float rows; int asked, kind; };  // rows on a screen then; the shelf it came from; its own kind
+std::unordered_map<void*, Made> made;
+void* (*o_takeRow)(int);
+void* h_takeRow(int type) {
+    for (;;) {
+        void* row = o_takeRow(type);
+        if (!row) return row;
+        auto known = made.emplace(row, Made{rowsShown, type, at<int>(row, 0x338)}).first;
+        if (known->second.rows == rowsShown) {
+            at<int>(row, 0x338) = known->second.kind;
+            return row;
+        }
+        made.erase(known);
+        dropRow(row);
+    }
+}
+// The cache files a row under its own kind, but boards ask for one kind of hold under two numbers. The engine made new
+// ones for the second number on every board, 4 MB of them, and never used them again.
+void (*o_putRow)(void*);
+void h_putRow(void* row) {
+    auto known = made.find(row);
+    if (known != made.end()) at<int>(row, 0x338) = known->second.asked;
+    o_putRow(row);
+}
+// These the engine neither keeps nor frees. The board that is closing holds them until it is gone.
+void (*o_putTiltRow)(void*);
+void h_putTiltRow(void* row) {
+    made.erase(row);
+    dropRow(row);
+}
+// The engine centres a tap tile in its row and drops a row that has left the screen. A tile must start where its row
+// starts, or taps and holds would be out of step. A tile taller than its row (below 1x) would then vanish, or be missed,
+// while its top can still be seen, so the whole board hangs lower by the difference.
+constexpr uintptr_t kPlainInit = 0x576C58, kDoubleInit = 0x58DF28, kAccompanyInit = 0x57BA64;
+float hang = 1;  // share of that difference; after a revive the board comes back with the missed tile in full view
+void (*o_boardStep)(void*, float);
+void h_boardStep(void* board, float time) {  // BattleTableLayer: puts the rows in place for this moment
+    o_boardStep(board, time);
+    float tile = winSize().y / kTiles, rowHeight = winSize().y / rowsShown;
+    for (void **row = at<void**>(board, 0x420), **end = at<void**>(board, 0x428); row != end; row++) {
+        uintptr_t init = at<uintptr_t>(at<void*>(*row, 0), 0x688) - base;
+        if (init != kPlainInit && init != kDoubleInit && init != kAccompanyInit) continue;
+        for (size_t node : {0x350, init == kDoubleInit ? 0x3B0 : init == kAccompanyInit ? 0x3D8 : 0x350})
+            if (void* n = at<void*>(*row, node)) vcall<void>(n, 0xD8, tile / 2);  // setPositionY
+    }
+    if (tile <= rowHeight) return;
+    void* field = global(kBattleField);
+    hang = field && at<int>(field, 0x48) == kRevived ? 0 : hang + (1 - hang) * 0.15f;
+    vcall<void>(board, 0xD8, vcall<float>(board, 0xE0) - hang * (tile - rowHeight));
+}
+// The engine looks up a touch by row. On a tile taller than its row, the touch is moved to the same share of the row.
+void (*o_touchTile)(void*, void*, int);
+void h_touchTile(void* board, void* touch, int moved) {
+    Vec win = winSize();
+    float tile = win.y / kTiles, rowHeight = win.y / rowsShown;
+    if (moved || tile <= rowHeight) return o_touchTile(board, touch, moved);
+    float& touchY = at<float>(touch, 0x34);  // from the top
+    float before = touchY, y = 0;
+    Vec p = toNode(board, {at<float>(touch, 0x30), win.y - touchY});
+    int lane = (int)(p.x / (win.x / 4));
+    for (void **row = at<void**>(board, 0x420), **end = at<void**>(board, 0x428); row != end && y <= p.y; row++) {
+        void* data = at<void*>(*row, 0x310);
+        float up = p.y - y;
+        y += at<float>(*row, 0x318);
+        int mask = vcall<int>(data, 0x50);
+        if (up > tile * 1.15f || mask <= 0 || mask > 15 || !(mask >> lane & 1) || vcall<bool>(data, 0x70)) continue;
+        touchY += up * (1 - rowHeight / tile);
+        break;
+    }
+    o_touchTile(board, touch, moved);
+    touchY = before;
+}
+void h_fillRows() {}  // the cache starts empty: rows are made when a board asks for them
+bool freeRows() {
+    for (uintptr_t a : kRowsUses) if ((at<uint32_t>((void*)base, a) & 0xFFFFFC00) != 0x1E220000) { LOGE("no row height at %zx", (size_t)a); return false; }
+    for (uintptr_t a : kRowsUses) if (!hook::word((uint32_t*)(base + a), at<uint32_t>((void*)base, a) | 0x50000)) return false;
+    for (uintptr_t a : kTileUses) if (!hook::word((uint32_t*)(base + a), 0x1E221000 | (at<uint32_t>((void*)base, a) & 31))) return false;  // fmov sD, #4.0
+    for (uintptr_t a : kTapSlack) if (at<uint32_t>((void*)base, a) != 0x3D000000) return false;
+    // The one place that counts with it: how many empty rows come before the first tile
+    if (at<uint32_t>((void*)base, 0x50063C) != 0xB9420015 || !hook::word((uint32_t*)(base + 0x50063C), 0x52800095)) return false;  // mov w21, #4
+    return hookCode(0x4EF12C, h_fieldReset, &o_fieldReset) && hookCode(0x4F0D7C, h_fieldNew, &o_fieldNew) &&
+           hookCode(0x57AA00, h_takeRow, &o_takeRow) && hookCode(0x57A928, h_putRow, &o_putRow) &&
+           hookSlot(0x17F4DA0 + 0x640, h_putTiltRow, &o_putTiltRow) &&  // TiltAccompnyRowLayer vtable
+           hookSlot(0x17EFCC8 + 0x630, h_boardStep, &o_boardStep) &&  // BattleTableLayer vtable
+           hookCode(0x585B2C, h_touchTile, &o_touchTile) &&
+           hookCode(0x579A90, h_fillRows, (void (**)())nullptr);
+}
+
 // The app may use the internet for its own song search, the engine may not: it gets what a missing permission gives.
 // Families 2 and 10 are IPv4 and IPv6.
 int (*o_socket)(int, int, int);
@@ -480,10 +637,11 @@ bool goOffline() {
 }
 
 bool install() {
-    return goOffline() &&
+    return goOffline() && freeRows() &&
            hookCode(0xD28B94, h_uiOpen, &o_uiOpen) && hookCode(0x6E4FF0, h_battleOver, &o_battleOver) &&
            hookCode(0x6E3E08, h_addScore, &o_addScore) &&
-           hookCode(0x52EC0C, h_songRows, &o_songRows) &&
+           hookCode(0x581C70, h_missed, (void (**)(void*)) nullptr) &&
+           hookCode(0x52EC0C, h_songRows, &o_songRows) && hookCode(0x52D9D8, h_note, &o_note) &&
            hookCode(0x102F160, h_drawLine, &o_drawLine) &&  // DrawNode::drawLine
            hookCode(0x838020, h_spendEnergy, (bool (**)(void*, int)) nullptr) &&
            hookCode(0xBC1324, h_powerUpTutorial, (void (**)(void*)) nullptr) &&
@@ -518,6 +676,10 @@ bool startSong(const Request& r) {
     }
     tempo = r.tempo;
     rowsDone = 0;
+    rowsShown = 4 / tileSpeed;
+    hang = 1;
+    setTapSlack();
+    if (void* field = global(kBattleField)) showRows(field);
     autoplayer::reset();
     audio(0xB8);  // stop effects still ringing from the last run
     vcall<void>(call<void*>(fn::kAudio), 0x20, true);  // and its backing track
@@ -572,7 +734,17 @@ JNI(void, nPause, jboolean on) {
     directorPaused() = on;
     if (on) pauseAudio(); else resumeAudio();
     void* field = global(kBattleField);
-    phase = on ? kPaused : field && at<int>(field, 0x48) ? kPlaying : kWaiting;
+    int state = field ? at<int>(field, 0x48) : 0;
+    phase = on ? kPaused : state && state != kRevived ? kPlaying : kWaiting;
+}
+
+// Answers kMissed
+JNI(void, nRevive, jboolean yes) {
+    if (phase != kMissed) return;
+    directorPaused() = false;
+    if (yes) audio(0xA8);  // coming back to the app in between left effects paused
+    phase = yes ? kWaiting : kPlaying;
+    post(yes ? kKeepRun : kEndRun);
 }
 
 JNI(void, nQuit) {
@@ -612,14 +784,18 @@ JNI(void, nFlag, jstring name, jboolean on) {
     else if (!strcmp(s, "noEffects")) { noEffects = on; at<int>((void*)base, kDeviceClass) = on ? 1 : 2; }
     else if (!strcmp(s, "autoplay")) { autoplay = on; if (!on && phase != kBooting) autoplayer::reset(); }
     else if (!strcmp(s, "endless")) endless = on;  // from the next play
+    else if (!strcmp(s, "revive")) revive = on;
     else LOGE("unknown flag %s", s);
     env->ReleaseStringUTFChars(name, s);
 }
 
 // The activity is back in front, which also resumed all sound
-JNI(void, nForeground) { if (phase == kPaused) pauseAudio(); }
+JNI(void, nForeground) { if (phase == kPaused || phase == kMissed) pauseAudio(); }
 
 JNI(void, nSpeed, jfloat times) { rate = times; }
+
+// From the next play
+JNI(void, nTileSpeed, jfloat times) { tileSpeed = times < 0.5f ? 0.5f : times > 2 ? 2 : times; }
 
 JNI(void, nHoldLabel, jint argb) { holdLabel = (uint32_t)argb; }
 

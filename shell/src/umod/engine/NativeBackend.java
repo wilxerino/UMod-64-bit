@@ -6,7 +6,7 @@ import java.io.File;
 
 /** Drives the real engine through libumod.so. Commands run on the engine's GL thread; state is polled every frame. */
 public final class NativeBackend implements Engine.Backend, Choreographer.FrameCallback {
-    private static final int BOOTING = -1, IDLE = 0, LOADING = 1, WAITING = 2, PAUSED = 4, OVER = 5;
+    private static final int BOOTING = -1, IDLE = 0, LOADING = 1, WAITING = 2, PAUSED = 4, OVER = 5, MISSED = 6;
     /** Tile rows per second of the song whose chart file imports stand in for (see umod.cpp). */
     private static final float HOST_ROWS = 8;
 
@@ -15,7 +15,7 @@ public final class NativeBackend implements Engine.Backend, Choreographer.FrameC
     private final int[] ints = new int[6];
     private final float[] floats = new float[3];
     private Engine.Listener listener;
-    private boolean ready, asleep;
+    private boolean ready, asleep, missed;
     private int pending;                // plays still queued: the polled phase is stale
     private int startedSerial, finishedSerial;
 
@@ -55,6 +55,7 @@ public final class NativeBackend implements Engine.Backend, Choreographer.FrameC
 
     @Override public void pause() { run(new Runnable() { @Override public void run() { nPause(true); } }); }
     @Override public void resume() { run(new Runnable() { @Override public void run() { nPause(false); } }); }
+    @Override public void revive(final boolean yes) { run(new Runnable() { @Override public void run() { nRevive(yes); } }); }
     @Override public void quit() { run(new Runnable() { @Override public void run() { nQuit(); } }); }
     @Override public void applySkin() { run(new Runnable() { @Override public void run() { nReload(); } }); }
 
@@ -62,6 +63,7 @@ public final class NativeBackend implements Engine.Backend, Choreographer.FrameC
         run(new Runnable() { @Override public void run() { nFlag(name, on); } });
     }
 
+    @Override public void setTileSpeed(final float times) { run(new Runnable() { @Override public void run() { nTileSpeed(times); } }); }
     @Override public void setSpeed(final float times) {
         run(new Runnable() { @Override public void run() { nSpeed(times); } });
     }
@@ -109,34 +111,42 @@ public final class NativeBackend implements Engine.Backend, Choreographer.FrameC
             if (listener != null) listener.onReady();
         }
         // An idle engine draws nothing new: let it sleep behind the menus.
-        int mode = phase == IDLE || phase == PAUSED || phase == OVER ? GLSurfaceView.RENDERMODE_WHEN_DIRTY : GLSurfaceView.RENDERMODE_CONTINUOUSLY;
+        int mode = phase == IDLE || phase == PAUSED || phase == OVER || phase == MISSED ? GLSurfaceView.RENDERMODE_WHEN_DIRTY : GLSurfaceView.RENDERMODE_CONTINUOUSLY;
         if (view.getRenderMode() != mode) view.setRenderMode(mode);
         if (phase >= WAITING && phase < OVER && startedSerial != serial) {
             startedSerial = serial;
             if (listener != null) listener.onStarted(ints[1]);
         }
+        if (phase == MISSED && !missed && listener != null) listener.onMissed(result());
+        missed = phase == MISSED;
         if (phase == OVER && finishedSerial != serial) {
             finishedSerial = serial;
-            Engine.Result r = new Engine.Result();
-            r.mid = ints[1];
-            r.score = ints[3];
-            r.tiles = ints[4];
-            r.stars = Math.min(3, ints[5]);
-            r.crowns = Math.max(0, ints[5] - 3);
-            r.failed = ints[5] == 0;
-            r.maxTps = floats[1];
-            if (listener != null) listener.onFinished(r);
+            if (listener != null) listener.onFinished(result());
         }
+    }
+
+    private Engine.Result result() {
+        Engine.Result r = new Engine.Result();
+        r.mid = ints[1];
+        r.score = ints[3];
+        r.tiles = ints[4];
+        r.stars = Math.min(3, ints[5]);
+        r.crowns = Math.max(0, ints[5] - 3);
+        r.failed = ints[5] == 0;
+        r.maxTps = floats[1];
+        return r;
     }
 
     private static native boolean nInstall(String overrideDir);
     private static native boolean nPlay(int mid, String chart, float[] tempo);
     private static native void nPause(boolean on);
+    private static native void nRevive(boolean yes);
     private static native void nQuit();
     private static native void nForeground();
     private static native void nReload();
     private static native void nFlag(String name, boolean on);
     private static native void nSpeed(float times);
+    private static native void nTileSpeed(float times);
     private static native void nLaneLines(int argb, float width);
     private static native void nHoldLabel(int argb);
     private static native void nPoll(int[] ints, float[] floats);

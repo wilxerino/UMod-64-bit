@@ -17,6 +17,7 @@ public final class Rows {
     public interface OnFlag { void set(boolean v); }
     public interface OnNum { /** @param done false while the finger is still dragging */ void set(float v, boolean done); }
     public interface OnPick { void set(int i); }
+    public interface Words { String of(float v); }
 
     private Rows() {}
 
@@ -141,8 +142,9 @@ public final class Rows {
         private final float min, max, step;
         private final boolean percent;
         private final OnNum f;
+        private Words words;
         private float value, downX, downY;
-        private boolean dragging;
+        private boolean dragging, nudge;
         private String shown;
 
         public Slide(Context c, String label, float min, float max, float value, boolean percent, OnNum f) { this(c, label, min, max, value, percent, 0, f); }
@@ -158,18 +160,34 @@ public final class Rows {
 
         @Override float tall() { return 64; }
 
+        /** Shows what w makes of the value instead of the number. */
+        public Slide words(Words w) { words = w; put(value); return this; }
+
+        /** Adds a minus and a plus beside the track that move it by one step. */
+        public Slide nudge() { nudge = true; invalidate(); return this; }
+
+        private float inset() { return nudge ? Ui.dp(56) : Ui.dp(16); }
+
         private void put(float v) {
             value = Math.max(min, Math.min(max, step > 0 ? Math.round(Math.round(v / step) * step * 100) / 100f : v));
-            shown = step > 0 ? umod.song.Scores.times(value) : percent ? Math.round(value * 100) + "%" : Ui.one(value);
+            shown = words != null ? words.of(value) : step > 0 ? umod.song.Scores.times(value) : percent ? Math.round(value * 100) + "%" : Ui.one(value);
             setContentDescription(label + ", " + shown);
             invalidate();
         }
 
         @Override protected void paint(Canvas c, float down) {
-            texts(c, 0, Ui.dp(72), getHeight() * 0.3f);
+            texts(c, 0, words == null ? Ui.dp(72) : Ui.dp(28) + note.measureText(shown), getHeight() * 0.3f);
             c.drawText(shown, getWidth() - Ui.dp(16) - note.measureText(shown), Ui.mid(note, getHeight() * 0.3f), note);
-            float x0 = Ui.dp(16), x1 = getWidth() - Ui.dp(16), y = getHeight() * 0.7f, t = Ui.dp(2), kw = Ui.dp(12 + 3 * down), kh = Ui.dp(22 + 4 * down);
+            float x0 = inset(), x1 = getWidth() - inset(), y = getHeight() * 0.7f, t = Ui.dp(2), kw = Ui.dp(12 + 3 * down), kh = Ui.dp(22 + 4 * down);
             float x = x0 + (x1 - x0 - kw) * (value - min) / (max - min);
+            if (nudge) {
+                float in = Ui.dp(30), r = Ui.dp(7);
+                P.setColor(value > min ? Ui.text : Ui.faint);
+                c.drawRect(in - r, y - t / 2, in + r, y + t / 2, P);
+                P.setColor(value < max ? Ui.text : Ui.faint);
+                c.drawRect(getWidth() - in - r, y - t / 2, getWidth() - in + r, y + t / 2, P);
+                c.drawRect(getWidth() - in - t / 2, y - r, getWidth() - in + t / 2, y + r, P);
+            }
             P.setColor(Ui.faint);
             c.drawRect(x0, y - t, x1, y + t, P);
             P.setColor(Ui.accent);
@@ -178,7 +196,7 @@ public final class Rows {
         }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
-            float x0 = Ui.dp(22), v = min + (max - min) * (e.getX() - x0) / (getWidth() - 2 * x0);
+            float x0 = inset() + Ui.dp(6), v = min + (max - min) * (e.getX() - x0) / (getWidth() - 2 * x0);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     downX = e.getX(); downY = e.getY();
@@ -193,7 +211,9 @@ public final class Rows {
                     if (dragging) { put(v); f.set(value, false); }
                     return true;
                 case MotionEvent.ACTION_UP:
-                    put(v);
+                    int by = !nudge || dragging ? 0 : downX < Ui.dp(50) ? -1 : downX > getWidth() - Ui.dp(50) ? 1 : 0;
+                    if (by != 0) Ui.buzz(this);
+                    put(by == 0 ? v : value + by * step);
                     f.set(value, true);
                     break;
                 case MotionEvent.ACTION_CANCEL:

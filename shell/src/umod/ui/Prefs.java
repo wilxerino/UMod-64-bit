@@ -7,7 +7,7 @@ import android.content.SharedPreferences;
 public final class Prefs {
     public static final String VOLUME = "previewVolume", SCALE = "uiScale", PARALLAX = "parallax", MOTION = "animations",
             HUD = "hud", AWAKE = "keepScreenOn", FPS = "frameRate", SKIN = "skin", SORT = "sort", GROUP = "group",
-            LAST = "lastSong", HAPTICS = "haptics", CONFIRM_QUIT = "confirmQuit", AUTO = "auto", ENDLESS = "endless", SPEED = "speed";
+            LAST = "lastSong", HAPTICS = "haptics", CONFIRM_QUIT = "confirmQuit", AUTO = "auto", ENDLESS = "endless", SPEED = "speed", LEVEL = "importLevel", REVIVE = "revive";
 
     private static SharedPreferences p;
 

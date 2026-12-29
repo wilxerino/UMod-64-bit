@@ -1,0 +1,23 @@
+{
+ "name": "Gold leaf",
+ "tile": "#F6D77A",
+ "tileGrad": true,
+ "tile2": "#B98A2B",
+ "tileRadius": 0.02,
+ "tileGap": 0.03,
+ "board": "#0B0A08",
+ "board2": "#1C1710",
+ "line": "#3B3120",
+ "holdHead": "#F6D77A",
+ "holdBody": "#7D6020",
+ "holdMark": "#1A1206",
+ "holdOn": "#FFFFFF",
+ "hit": "#FFF6D8",
+ "miss": "#E0453A",
+ "accent": "#E9C25A",
+ "bg": "#17130B",
+ "radius": 3,
+ "slant": 0.3,
+ "tileGloss": 0.35,
+ "weight": 1
+}

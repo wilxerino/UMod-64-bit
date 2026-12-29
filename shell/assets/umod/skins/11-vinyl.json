@@ -1,0 +1,19 @@
+{
+ "name": "Vinyl",
+ "tile": "#F3E9D8",
+ "tileRadius": 0.5,
+ "tileGap": 0.08,
+ "board": "#141212",
+ "board2": "#241D1C",
+ "line": "#3D3230",
+ "holdHead": "#F3E9D8",
+ "holdBody": "#9C3B2E",
+ "holdMark": "#F3E9D8",
+ "holdOn": "#FF8A5C",
+ "hit": "#FF8A5C",
+ "miss": "#5FA8D3",
+ "accent": "#F0694A",
+ "bg": "#1E1817",
+ "radius": 24,
+ "slant": 0.05
+}

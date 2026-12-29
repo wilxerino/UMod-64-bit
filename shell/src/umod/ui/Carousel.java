@@ -31,6 +31,7 @@ public final class Carousel extends View implements Ui.Themed {
     public interface Listener {
         void selected(Song s);
         void activated(Song s);
+        void held(Song s);
     }
 
     private static final class Card { String title, large, sub, stars, best, info; float starsW, bestW; int heat; }
@@ -48,8 +49,9 @@ public final class Carousel extends View implements Ui.Themed {
     private TextPaint title, big, sub, num;
     private int sel = -1, old = -1, pressed = -1;
     private float scroll, downX, downY, lastY, rowH, extra;
-    private boolean shaded = true, dragging, thumbing, settled = true;
+    private boolean shaded = true, dragging, thumbing, held, settled = true;
     private VelocityTracker velocity;
+    private final Runnable hold = new Runnable() { @Override public void run() { hold(); } };
 
     public Carousel(Context c, Scores scores, Listener l) {
         super(c);
@@ -84,6 +86,7 @@ public final class Carousel extends View implements Ui.Themed {
 
     /** Shows a new result list, keeping `keep` selected when it is part of it. */
     public void show(List<Song> songs, Song keep) {
+        removeCallbacks(hold);
         list = songs;
         cards = new Card[songs.size()];
         scroller.forceFinished(true);
@@ -298,12 +301,16 @@ public final class Carousel extends View implements Ui.Themed {
                 pressed = dragging || thumbing ? -1 : indexAt(y);
                 if (pressed >= 0 && downX < left(pressed, top(pressed) - scroll + getHeight() / 2f, height(pressed))) pressed = -1;
                 press.to = 1;
+                held = false;
+                if (pressed >= 0) postDelayed(hold, ViewConfiguration.getLongPressTimeout());
                 invalidate();
                 return true;
             case MotionEvent.ACTION_MOVE:
+                if (held) return true;
                 if (thumbing) scroll = clamp((y - Ui.dp(26)) / (getHeight() - Ui.dp(52)) * range());
                 else if (dragging || Math.abs(y - downY) > slop) {
                     dragging = true;
+                    removeCallbacks(hold);
                     press.to = 0;
                     scroll = clamp(scroll + lastY - y);
                 }
@@ -315,9 +322,10 @@ public final class Carousel extends View implements Ui.Themed {
                     velocity.computeCurrentVelocity(1000, maxFling);
                     float v = velocity.getYVelocity();
                     if (Math.abs(v) > minFling) scroller.fling(0, Math.round(scroll), 0, Math.round(-v), 0, 0, 0, Math.round(range()));
-                } else if (!thumbing && pressed >= 0) tap(pressed, e.getX(), y);
+                } else if (!thumbing && !held && pressed >= 0) tap(pressed, e.getX(), y);
                 // fall through
             case MotionEvent.ACTION_CANCEL:
+                removeCallbacks(hold);
                 velocity.recycle();
                 velocity = null;
                 dragging = thumbing = false;
@@ -325,6 +333,15 @@ public final class Carousel extends View implements Ui.Themed {
                 invalidate();
         }
         return true;
+    }
+
+    private void hold() {
+        if (pressed < 0) return;
+        held = true;
+        press.to = 0;
+        invalidate();
+        if (Prefs.on(Prefs.HAPTICS)) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        listener.held(list.get(pressed));
     }
 
     private void tap(int i, float x, float y) {
@@ -378,7 +395,7 @@ public final class Carousel extends View implements Ui.Themed {
             n.setFocusable(true);
             n.setSelected(id == sel);
             n.addAction(AccessibilityNodeInfo.ACTION_CLICK);
-            n.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, scores.favourite(s.mid) ? "Remove from favourites" : "Add to favourites"));
+            n.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, "Show what can be done with it"));
             return n;
         }
 
@@ -389,7 +406,7 @@ public final class Carousel extends View implements Ui.Themed {
                 return true;
             }
             if (id < 0 || id >= list.size()) return false;
-            if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK) { favourite(list.get(id)); return true; }
+            if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK) { listener.held(list.get(id)); return true; }
             if (action != AccessibilityNodeInfo.ACTION_CLICK) return false;
             tap(id, 0, 0);
             return true;

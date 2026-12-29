@@ -76,17 +76,34 @@ public final class Preview {
 
     public void volume(float v) { volume = v; }
 
-    public void play(final Song s) {
+    /** Told on the main thread whenever what() changed. */
+    public Runnable changed;
+    private Object what;
+
+    /** The song or search result last given to play, null after stop. Main thread. */
+    public Object what() { return what; }
+
+    private void what(Object o) { what = o; if (changed != null) changed.run(); }
+
+    private interface Source { List<Note> notes() throws IOException, JSONException; }
+
+    public void play(final Song s) { play(s, new Source() { @Override public List<Note> notes() throws IOException, JSONException { return parse(s); } }); }
+
+    /** Plays notes that are no song yet, on the piano. @param key what() while it plays */
+    public void play(Object key, final List<umod.make.Note> notes) { play(key, new Source() { @Override public List<Note> notes() { return piano(notes); } }); }
+
+    private void play(final Object key, final Source from) {
         final int mine = ++turn;
         beatMs = 0;
         h.removeCallbacksAndMessages(null);
         h.postDelayed(new Runnable() {
             @Override public void run() {
                 if (mine != turn) return;
-                try { render(parse(s), mine); }
-                catch (IOException | JSONException | RuntimeException e) { Log.w("umod", "no preview for " + s.file, e); }
+                try { render(from.notes(), mine); }
+                catch (IOException | JSONException | RuntimeException e) { Log.w("umod", "no preview", e); }
             }
         }, 220);
+        what(key);
     }
 
     /** Falls silent and gives the audio track back within a few hundredths of a second. */
@@ -94,6 +111,7 @@ public final class Preview {
         turn++;
         beatMs = 0;
         h.removeCallbacksAndMessages(null);
+        what(null);
     }
 
     public void release() {
@@ -240,6 +258,29 @@ public final class Preview {
 
     private float pulse;
 
+    /** How loud imports play a key: the low samples are the loudest and would cover the tune. The same in umod.cpp. */
+    private static float soft(int pitch) { return pitch < 48 ? 0.6f : pitch < 60 ? 0.75f : 1; }
+
+    private List<Note> piano(List<umod.make.Note> in) {
+        List<Note> out = new ArrayList<>();
+        double from = in.get(0).start; // they are sorted
+        float mean = 0;
+        for (umod.make.Note n : in) mean += n.loud / in.size();
+        for (umod.make.Note n : in) {
+            if (n.start - from > MAX_MS / 1000.0) break;
+            Note o = new Note();
+            int p = n.pitch;
+            while (p < 21) p += 12;
+            while (p > 108) p -= 12;
+            o.at = (int) Math.round((n.start - from) * 1000);
+            o.sample = "res/music/piano/" + Charter.name(p) + ".mp3";
+            o.gain = soft(p) * 0.4f * Math.max(0.5f, Math.min(1.5f, n.loud / Math.max(0.01f, mean)));
+            out.add(o);
+        }
+        pulse = 0; // the logo rests
+        return out;
+    }
+
     private List<Note> parse(Song s) throws IOException, JSONException {
         JSONArray laps;
         try (InputStream in = s.chart != null ? new java.io.FileInputStream(s.chart) : ctx.getAssets().open("res/song/" + s.file + ".json")) {
@@ -266,7 +307,11 @@ public final class Preview {
             clock = end;
         }
         if (s.tempo != null) {
-            for (Note n : out) n.at = time(s.tempo, n.at / 500f);
+            for (Note n : out) {
+                n.at = time(s.tempo, n.at / 500f);
+                String name = n.sample.substring(n.sample.lastIndexOf('/') + 1);
+                n.gain *= name.indexOf('-') > 0 ? soft(0) : name.matches("#?[a-g]\\.mp3") ? soft(48) : 1;
+            }
             pulse = 60000f / s.bpm;
             while (pulse > 0 && pulse < 380) pulse *= 2;
         }

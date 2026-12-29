@@ -35,11 +35,13 @@ public final class Importer {
     private final Context ctx;
     private final Imports store;
     private final Listener to;
+    private final float at;
     private volatile boolean stopped;
     /** Held while notes are worked out: two at a time would not fit in memory, and a stopped import takes a moment to end. */
     private static final Object BUSY = new Object();
 
-    public Importer(Context c, Imports store, Listener to) { ctx = c.getApplicationContext(); this.store = store; this.to = to; }
+    /** @param at the difficulty to choose, 0 (Easy) to 3 (Insane) */
+    public Importer(Context c, Imports store, float at, Listener to) { ctx = c.getApplicationContext(); this.store = store; this.at = at; this.to = to; }
 
     public void stop() { stopped = true; }
 
@@ -103,7 +105,8 @@ public final class Importer {
         to.progress("Laying out the tiles", 0.96f);
         List<Charter> levels = m.levels();
         check();
-        Song s = store.add(name[0], name[1], levels);
+        Song s = store.add(name[0], name[1], m, levels, Math.round(at));
+        if (at != Math.round(at)) try { s = store.own(s, m.level(at), at); } catch (IOException e) { store.delete(s); throw e; }
         if (stopped) { store.delete(s); check(); }
         return s;
     }

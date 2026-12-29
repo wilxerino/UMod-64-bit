@@ -11,13 +11,15 @@ public final class Midi {
     private static final int MAX_NOTES = 200000, MAX_BEATS = 20000, MAX_SECONDS = 1800; // later notes are left out
 
     public final List<Note> notes = new ArrayList<>();
+    /** The instruments, which Note.part counts into. */
+    final List<Parts.Part> parts = new ArrayList<>();
     /** Seconds of every beat the file's tempo map gives, from beat 0 to past the last note. */
     public double[] beats;
 
     private static final class Tempo { long tick; double micros; Tempo(long t, double m) { tick = t; micros = m; } }
 
     private final byte[] b;
-    private final List<long[]> raw = new ArrayList<>(); // start tick, end tick, pitch, velocity
+    private final List<long[]> raw = new ArrayList<>(); // start tick, end tick, pitch, loudness in thousandths, part
     private final List<Tempo> tempos = new ArrayList<>();
     private int at;
 
@@ -66,6 +68,11 @@ public final class Midi {
     private void track(int end) throws IOException {
         long tick = 0;
         int status = 0;
+        int[] program = new int[16], volume = new int[16], swell = new int[16];
+        java.util.Arrays.fill(volume, 100);
+        java.util.Arrays.fill(swell, 127);
+        java.util.Map<Integer, Integer> own = new java.util.HashMap<>();
+        String name = "";
         long[][] open = new long[16 * 128][];
         boolean[] pedal = new boolean[16], effect = new boolean[16];
         List<List<long[]>> held = new ArrayList<>();
@@ -77,6 +84,7 @@ public final class Midi {
             if (c == 0xff) {
                 int type = b[at++] & 255, len = varying(), next = at + len;
                 if (type == 0x51 && len == 3) { double m = number(3); if (m > 0) tempos.add(new Tempo(tick, m)); }
+                if (type == 3 && len < 200 && next <= b.length) name = new String(b, at, len, java.nio.charset.StandardCharsets.ISO_8859_1);
                 at = next;
                 if (type == 0x2f) break;
                 continue;
@@ -84,7 +92,9 @@ public final class Midi {
             if (c >= 0xf0) { at += varying(); continue; }
             if (c < 128) throw new IOException("This MIDI file is damaged");
             int ch = c & 15, kind = c >> 4, one = b[at++] & 127, two = kind == 12 || kind == 13 ? 0 : b[at++] & 127;
-            if (kind == 12) effect[ch] = one >= 112;
+            if (kind == 12) { effect[ch] = one >= 112; program[ch] = one; }
+            else if (kind == 11 && one == 7) volume[ch] = two;
+            else if (kind == 11 && one == 11) swell[ch] = two;
             else if (kind == 11 && one == 64) {
                 pedal[ch] = two >= 64;
                 if (!pedal[ch]) { for (long[] n : held.get(ch)) n[1] = tick; held.get(ch).clear(); }
@@ -97,7 +107,11 @@ public final class Midi {
                 }
                 if (kind == 9 && two > 0 && ch != 9 && !effect[ch]) {
                     if (raw.size() >= MAX_NOTES) throw new IOException("This MIDI file has too many notes");
-                    raw.add(open[key] = new long[]{tick, tick, one, two});
+                    Integer part = own.get(ch * 128 + program[ch]);
+                    if (part == null) { own.put(ch * 128 + program[ch], part = parts.size()); parts.add(new Parts.Part(program[ch], name)); }
+                    // A swell often begins at nothing
+                    long loud = Math.round(1000 * two / 127.0 * Math.max(0.15, volume[ch] / 127.0 * swell[ch] / 127.0));
+                    raw.add(open[key] = new long[]{tick, tick, one, loud, part});
                 }
             }
         } } finally { // also when the track is cut off
@@ -120,7 +134,8 @@ public final class Midi {
             if (n[0] / perBeat > MAX_BEATS || seconds(n[0], perBeat, from) > MAX_SECONDS) continue;
             n[1] = Math.max(n[0] + 1, (long) Math.min(n[1], n[0] + 64 * perBeat)); // a note that never ends
             last = Math.max(last, n[1] / perBeat);
-            Note x = new Note(seconds(n[0], perBeat, from), seconds(n[1], perBeat, from), (int) n[2], n[3] / 127f);
+            Note x = new Note(seconds(n[0], perBeat, from), seconds(n[1], perBeat, from), (int) n[2], n[3] / 1000f);
+            x.part = (int) n[4];
             x.beat = n[0] / perBeat;
             x.beatEnd = n[1] / perBeat;
             notes.add(x);

@@ -45,6 +45,7 @@ final class MockBackend implements Engine.Backend {
     private boolean ready;
     private int mid, phase, score, tiles;
     private float maxTps;
+    private boolean asked; // the end that follows a declined revive is final
 
     MockBackend(Context c) {
         ctx = c;
@@ -58,6 +59,7 @@ final class MockBackend implements Engine.Backend {
     @Override public boolean ready() { return ready; }
     @Override public File overrideDir() { return new File(ctx.getFilesDir(), "umod/active"); }
     @Override public void setFlag(String name, boolean on) { if (on ? flags.add(name) : flags.remove(name)) Log.i(TAG, "flag " + name + "=" + on); }
+    @Override public void setTileSpeed(float times) { Log.i(TAG, "tile speed " + times); }
     @Override public void setSpeed(float times) { Log.i(TAG, "speed " + times); }
     @Override public void setLaneLines(int argb, float width) { board.line = argb; board.lineWidth = width; board.invalidate(); }
     @Override public void setHoldLabel(int argb) { board.label = argb; }
@@ -75,6 +77,12 @@ final class MockBackend implements Engine.Backend {
     @Override public void pause() { if (phase == 3) phase = 4; }
     @Override public void resume() { if (phase == 4) { phase = 3; board.last = 0; board.invalidate(); } }
     @Override public void quit() { phase = 0; }
+    @Override public void revive(boolean yes) {
+        if (phase != 6) return;
+        phase = yes ? 2 : 3;
+        if (yes) board.back(); else end(true);
+    }
+
 
     @Override public void poll(Engine.State s) {
         s.phase = phase;
@@ -93,13 +101,15 @@ final class MockBackend implements Engine.Backend {
     }
 
     private void end(boolean failed) {
-        if (phase == 0 || phase == 5) return;
-        phase = 5;
+        if (phase == 0 || phase >= 5) return;
+        final boolean ask = failed && tiles > 0 && flags.contains("revive") && !asked;
+        asked = ask;
+        phase = ask ? 6 : 5;
         Engine.State s = new Engine.State();
         poll(s);
         final Engine.Result r = new Engine.Result();
         r.mid = mid; r.score = score; r.tiles = tiles; r.stars = s.stars; r.crowns = s.crowns; r.maxTps = maxTps; r.failed = failed;
-        main.postDelayed(new Runnable() { @Override public void run() { listener.onFinished(r); } }, failed ? 600 : 0);
+        main.postDelayed(new Runnable() { @Override public void run() { if (ask) listener.onMissed(r); else listener.onFinished(r); } }, failed ? 600 : 0);
     }
 
     private final class Board extends View {
@@ -126,6 +136,8 @@ final class MockBackend implements Engine.Backend {
             last = 0;
             invalidate();
         }
+
+        void back() { asked = false; pos = next; wrongLane = -1; last = 0; invalidate(); }
 
         /** A row is a hold of three cells every eighth row; the rows it covers are empty. */
         private int length(int row) { return row % 8 == 5 ? 3 : row % 8 > 5 ? 0 : 1; }

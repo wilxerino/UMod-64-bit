@@ -1,0 +1,21 @@
+{
+ "name": "Blueprint",
+ "tile": "#F4F8FF",
+ "tileRadius": 0,
+ "tileGap": 0.045,
+ "board": "#1D4F99",
+ "board2": "#133A74",
+ "line": "#5F8ACB",
+ "holdHead": "#F4F8FF",
+ "holdBody": "#7FA6DE",
+ "holdMark": "#133A74",
+ "holdOn": "#FFD84D",
+ "hit": "#FFD84D",
+ "miss": "#FF8A73",
+ "accent": "#FFD84D",
+ "bg": "#123566",
+ "radius": 0,
+ "slant": 0,
+ "weight": 1,
+ "lineWidth": 1.5
+}

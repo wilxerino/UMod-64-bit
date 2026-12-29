@@ -1,0 +1,21 @@
+{
+ "name": "Terracotta",
+ "tile": "#A4472B",
+ "tileRadius": 0.3,
+ "tileGap": 0.07,
+ "board": "#F6E8DA",
+ "board2": "#E6C8AC",
+ "line": "#D1AC8D",
+ "holdHead": "#A4472B",
+ "holdBody": "#C9805F",
+ "holdMark": "#FFF6EA",
+ "holdOn": "#1F7A78",
+ "hit": "#1F7A78",
+ "miss": "#3A2A6B",
+ "accent": "#94401F",
+ "bg": "#F3E3D3",
+ "radius": 22,
+ "slant": 0.1,
+ "tileGloss": 0.12,
+ "surface": 0.95
+}

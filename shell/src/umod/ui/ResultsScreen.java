@@ -17,9 +17,9 @@ import umod.song.Song;
 
 /** What the engine reported for the last run, and where it stands among the local scores of that song. */
 public final class ResultsScreen extends Screen {
-    public ResultsScreen(final Shell shell, final Song song, Scores.Run run, int bestBefore) {
+    public ResultsScreen(final Shell shell, final Song song, Scores.Run run, int bestBefore, String after) {
         super(shell);
-        addView(new Board(getContext(), song, run, shell.scores, bestBefore), Ui.at(-1, -1, 0, 0, 0, 0, 84));
+        addView(new Board(getContext(), song, run, shell.scores, bestBefore, after), Ui.at(-1, -1, 0, 0, 0, 0, 84));
         LinearLayout l = new LinearLayout(getContext());
         l.addView(new Btn(getContext(), Btn.SOFT, "back", "Songs", "Back to songs", new Runnable() { @Override public void run() { shell.back(); } }), Ui.line(0, 60, 1, 16, 0, 5, 0));
         l.addView(new Btn(getContext(), Btn.MAIN, "retry", "Retry", "Retry", new Runnable() { @Override public void run() { shell.play(song); } }), Ui.line(0, 60, 1.4f, 5, 0, 16, 0));
@@ -41,10 +41,11 @@ public final class ResultsScreen extends Screen {
         private final String[] lines;
         private long start;
         private StaticLayout head;
-        private String by = "";
+        private String by = "", went;
 
-        Board(Context c, Song song, Scores.Run run, Scores scores, int bestBefore) {
-            super(c, "Grade " + run.grade() + ", score " + run.score + ", " + run.tiles + " tiles", null);
+        Board(Context c, Song song, Scores.Run run, Scores scores, int bestBefore, String after) {
+            super(c, "Grade " + run.grade() + ", score " + run.score + ", " + run.tiles + " tiles" + (after == null ? "" : ". " + after), null);
+            went = after;
             this.song = song;
             this.run = run;
             all = scores.runs(song.mid);
@@ -111,6 +112,8 @@ public final class ResultsScreen extends Screen {
             c.drawText(mods, w - Ui.dp(20) - row.measureText(mods), Ui.mid(row, y - Ui.dp(42)), row);
             row.setColor(rank == 0 && !run.slow() ? Ui.accent : Ui.dim);
             c.drawText(verdict, x, Ui.mid(row, y), row);
+
+            if (went != null) { y += Ui.dp(22); c.drawText(went + ", not counted", x, Ui.mid(name, y), name); }
 
             y += Ui.dp(44);
             c.drawText(Ui.group(Math.round(run.tiles * eased)), x, Ui.mid(value, y), value);

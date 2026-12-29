@@ -1,8 +1,13 @@
 package umod.ui;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.text.TextPaint;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -13,11 +18,12 @@ import android.widget.TextView;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 
 import umod.app.Shell;
 import umod.song.MidiSites;
 
-/** Searches all MIDI sites at once; a tapped result is fetched and imported like a file. */
+/** Searches all MIDI sites at once; a tapped result is fetched and imported like a file, its triangle only plays it. */
 public final class FindScreen extends Screen {
     private static final int PATIENCE = 2500; // ms a slow site may hold up the others' results
 
@@ -28,6 +34,8 @@ public final class FindScreen extends Screen {
     private final Label status;
     private final Btn more;
     private Round round;
+    private volatile MidiSites.Hit loading; // for its preview
+    private String stage = "";
 
     /** One lot of results from every site that still has some. All on the main thread except the requests. */
     private final class Round implements Runnable {
@@ -121,8 +129,92 @@ public final class FindScreen extends Screen {
         });
     }
 
-    @Override public void shown() { if (search.length() == 0) { search.requestFocus(); shell.keyboard(search); } }
-    @Override public void hidden() { shell.keyboard(null); }
+    @Override public void shown() {
+        shell.preview.changed = new Runnable() { @Override public void run() { mark(); } };
+        if (search.length() == 0) { search.requestFocus(); shell.keyboard(search); }
+    }
+    @Override public void hidden() {
+        shell.keyboard(null);
+        loading = null;
+        shell.preview.changed = null;
+        if (shell.preview.what() instanceof MidiSites.Hit) shell.preview.play(shell.current);
+    }
+
+    private void mark() {
+        for (int i = 0; i < list.getChildCount(); i++) ((Listen) ((LinearLayout) list.getChildAt(i)).getChildAt(0)).mark();
+    }
+
+    /** Plays a result on the piano without importing it, or stops it. */
+    private void listen(final MidiSites.Hit h) {
+        if (loading == h) { loading = null; mark(); return; }
+        loading = null;
+        if (shell.preview.what() == h) { shell.preview.stop(); return; }
+        shell.preview.stop();
+        loading = h;
+        stage = "";
+        mark();
+        new Thread("umod-listen") {
+            @Override public void run() {
+                List<umod.make.Note> l = null;
+                String error = null;
+                try {
+                    l = new umod.make.Midi(MidiSites.fetch(h, new MidiSites.Alive() {
+                        @Override public boolean at(final String s) {
+                            main.post(new Runnable() { @Override public void run() { if (loading == h && !s.equals(stage)) { stage = s; mark(); } } });
+                            return loading == h;
+                        }
+                    })).notes;
+                } catch (CancellationException e) { return; }
+                catch (IOException e) { Log.w("umod", "no preview", e); error = e.getMessage(); }
+                catch (RuntimeException | OutOfMemoryError e) { Log.w("umod", "no preview", e); error = "This file could not be read"; }
+                final List<umod.make.Note> notes = l;
+                final String message = error;
+                main.post(new Runnable() { @Override public void run() {
+                    if (loading != h) return;
+                    loading = null;
+                    if (message != null) { shell.toast(message); mark(); } else if (shell.active()) shell.preview.play(h, notes); else mark();
+                } });
+            }
+        }.start();
+    }
+
+    /** The play triangle of a result: a square while it plays, a turning arc or the site's countdown while it is fetched. */
+    private final class Listen extends Tap {
+        private final MidiSites.Hit hit;
+        private final RectF arc = new RectF();
+        private TextPaint number;
+
+        Listen(Context c, final MidiSites.Hit h) {
+            super(c, "", new Runnable() { @Override public void run() { listen(h); } });
+            hit = h;
+            mark();
+        }
+
+        void mark() {
+            setContentDescription(shell.preview.what() == hit ? "Stop " + hit.title : loading == hit ? "Loading. " + stage : "Listen to " + hit.title);
+            invalidate();
+        }
+
+        @Override protected void paint(Canvas c, float down) {
+            boolean on = shell.preview.what() == hit, busy = loading == hit;
+            float in = Ui.dp(4) + Ui.dp(2) * down, w = getWidth(), h = getHeight(), side = Math.min(w, h), x = (w - side) / 2, y = (h - side) / 2;
+            P.setStyle(Paint.Style.FILL);
+            P.setColor(on ? Ui.accent : Ui.raised);
+            c.drawPath(Ui.slab(PATH, x + in, y + in, x + side - in, y + side - in, Ui.slant, Ui.radius), P);
+            if (!busy) { Icon.draw(c, on ? "stop" : "play", w / 2, h / 2, Ui.dp(22), on ? Ui.onAccent : Ui.text, true); return; }
+            if (number == null) number = Ui.paint(Ui.strong, 12, Ui.text);
+            String left = stage.replaceAll("\\D+(\\d+) s$", "$1");
+            if (left.matches("\\d+")) c.drawText(left, w / 2 - number.measureText(left) / 2, Ui.mid(number, h / 2), number);
+            float r = Ui.dp(12);
+            arc.set(w / 2 - r, h / 2 - r, w / 2 + r, h / 2 + r);
+            P.setStyle(Paint.Style.STROKE);
+            P.setStrokeWidth(Ui.dp(2));
+            P.setColor(Ui.accent);
+            c.drawArc(arc, SystemClock.uptimeMillis() % 1000 * 0.36f, 100, false, P);
+            P.setStyle(Paint.Style.FILL);
+            postInvalidateOnAnimation();
+        }
+    }
 
     private void say(String s) { status.setText(s); status.setVisibility(s.isEmpty() ? GONE : VISIBLE); }
 
@@ -142,6 +234,10 @@ public final class FindScreen extends Screen {
 
     private void add(final MidiSites.Hit h) {
         String hint = h.site.name + (h.plays < 0 ? "" : h.plays == 1 ? ", 1 play" : ", " + Ui.group(h.plays) + " plays");
-        list.addView(new Rows.Action(getContext(), "import", h.title, hint, new Runnable() { @Override public void run() { shell.importSong(h); } }), Ui.line(-1, -2, 0, 0, 0, 0, 0));
+        LinearLayout row = new LinearLayout(getContext());
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(new Listen(getContext(), h), Ui.line(52, 52, 0, 8, 0, 0, 0));
+        row.addView(new Rows.Action(getContext(), "import", h.title, hint, new Runnable() { @Override public void run() { loading = null; mark(); shell.importSong(h); } }), Ui.line(0, -2, 1, 0, 0, 0, 0));
+        list.addView(row, Ui.line(-1, -2, 0, 0, 0, 0, 0));
     }
 }

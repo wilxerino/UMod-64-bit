@@ -1,0 +1,19 @@
+{
+ "name": "Sunset",
+ "tile": "#2B1840",
+ "tileRadius": 0.1,
+ "tileGap": 0.03,
+ "board": "#FFC07A",
+ "board2": "#E8637F",
+ "line": "#F7A08A",
+ "holdHead": "#2B1840",
+ "holdBody": "#7A2F66",
+ "holdMark": "#FFE9A8",
+ "holdOn": "#FFF3C4",
+ "hit": "#FFF3C4",
+ "miss": "#1746A2",
+ "accent": "#FFB066",
+ "bg": "#3A1D47",
+ "radius": 10,
+ "slant": 0.22
+}

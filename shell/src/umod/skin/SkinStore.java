@@ -15,6 +15,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,10 +54,15 @@ public final class SkinStore {
             for (File d : dirs) if (new File(d, JSON).isFile()) out.add(open(d.getName()));
         }
         try {
-            for (String f : ctx.getAssets().list(PRESETS)) out.add(open("preset-" + f.replace(".json", "")));
+            String[] presets = ctx.getAssets().list(PRESETS);
+            Arrays.sort(presets, new Comparator<String>() { @Override public int compare(String a, String b) { return number(a) - number(b); } });
+            for (String f : presets) out.add(open("preset-" + f.replace(".json", "")));
         } catch (IOException e) { throw new IllegalStateException(e); }
         return out;
     }
+
+    /** Preset files are named "12-name.json". */
+    private static int number(String file) { return Integer.parseInt(file.substring(0, file.indexOf('-'))); }
 
     /** The skin in use; falls back to the default one when its files are gone. */
     public Skin active() {

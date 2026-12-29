@@ -22,6 +22,7 @@ import android.widget.FrameLayout;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
@@ -31,7 +32,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import umod.engine.Engine;
+import umod.make.Charter;
 import umod.make.Importer;
+import umod.make.Maker;
 import umod.skin.BoardArt;
 import umod.skin.Skin;
 import umod.skin.SkinCompiler;
@@ -87,6 +90,9 @@ public final class Shell implements Engine.Listener {
     private int top, bottom, compiling;
     private boolean resumed, playing, waiting, auto;
     private float speed;
+    private Engine.Result missed; // the run at the miss a revive is offered for
+    private Scores.Run counted;   // the part of this run before its first revive, already recorded
+    private int before, revives;
     private OnUri onUri;
     private Object shared;
     private Importer importer;
@@ -338,16 +344,37 @@ public final class Shell implements Engine.Listener {
         final Song s = current;
         if (s == null || s.chart == null) { askFile(); return; }
         Sheet.menu(this, s.title, new String[]{"Import another song", "Difficulty: " + Imports.level(s), "Rename", "Change artist", "Delete"}, -1, new Rows.OnPick() {
+            @Override public void set(int i) { if (i == 0) askFile(); else edit(s, i - 1); }
+        });
+    }
+
+    /** What holding a song in the list offers. The game's own songs are part of the app and can only lose their scores. */
+    public void menu(final Song s) {
+        final boolean own = s.chart != null, liked = scores.favourite(s.mid);
+        List<String> l = new ArrayList<>(Arrays.asList("Play", liked ? "Remove from favourites" : "Add to favourites"));
+        if (own) l.addAll(Arrays.asList("Difficulty: " + Imports.level(s), "Rename", "Change artist", "Delete"));
+        if (scores.plays(s.mid) > 0) l.add(own ? 5 : 2, "Clear scores");
+        final String[] items = l.toArray(new String[0]);
+        Sheet.menu(this, s.title, items, -1, new Rows.OnPick() {
             @Override public void set(int i) {
-                switch (i) {
-                    case 0: askFile(); break;
-                    case 1: chooseLevel(s); break;
-                    case 2: Sheet.prompt(Shell.this, "Rename song", s.title, "Rename", new Sheet.OnText() { @Override public void set(String t) { if (!t.trim().isEmpty()) change(s, s, t.trim(), s.artist); } }); break;
-                    case 3: Sheet.prompt(Shell.this, "Artist", s.artist, "Save", new Sheet.OnText() { @Override public void set(String t) { change(s, s, s.title, t.trim()); } }); break;
-                    default: Sheet.confirm(Shell.this, "Delete " + s.title + "?", "The song and its scores on every difficulty are removed. The file you imported is not touched.", "Delete", "Keep it", true, new Runnable() { @Override public void run() { delete(s); } });
-                }
+                if (i == 0) play(s);
+                else if (i == 1) { scores.favourite(s.mid, !liked); refresh(); }
+                else if (items[i].equals("Clear scores")) Sheet.confirm(Shell.this, "Clear the scores of " + s.title + "?", own ? "Every run on this difficulty is removed. The song stays." : "Every run on this song is removed. The song stays.", "Clear", "Keep them", true, new Runnable() {
+                    @Override public void run() { scores.forget(new int[]{s.mid}); if (liked) scores.favourite(s.mid, true); refresh(); }
+                });
+                else edit(s, items[i].equals("Delete") ? 3 : i - 2);
             }
         });
+    }
+
+    /** Changes an import. 0 difficulty, 1 title, 2 artist, 3 delete */
+    private void edit(final Song s, int what) {
+        switch (what) {
+            case 0: chooseLevel(s); break;
+            case 1: Sheet.prompt(this, "Rename song", s.title, "Rename", new Sheet.OnText() { @Override public void set(String t) { if (!t.trim().isEmpty()) change(s, s, t.trim(), s.artist); } }); break;
+            case 2: Sheet.prompt(this, "Artist", s.artist, "Save", new Sheet.OnText() { @Override public void set(String t) { change(s, s, s.title, t.trim()); } }); break;
+            default: Sheet.confirm(this, "Delete " + s.title + "?", "The song and its scores on every difficulty are removed. The file you imported is not touched.", "Delete", "Keep it", true, new Runnable() { @Override public void run() { delete(s); } });
+        }
     }
 
     private void askFile() {
@@ -369,7 +396,7 @@ public final class Shell implements Engine.Listener {
         doing = "Reading the file";
         done = 0;
         final Importer[] me = new Importer[1];
-        importer = me[0] = new Importer(act, imports, new Importer.Listener() {
+        importer = me[0] = new Importer(act, imports, Prefs.num(Prefs.LEVEL, 1), new Importer.Listener() {
             @Override public void progress(final String name, final float at) {
                 main.post(new Runnable() { @Override public void run() { if (importer != me[0]) return; doing = name; done = at; if (progress != null) progress.set(name, at); } });
             }
@@ -443,8 +470,26 @@ public final class Shell implements Engine.Listener {
 
     private void chooseLevel(final Song s) {
         final List<Song> levels;
-        try { levels = imports.levels(s); }
+        Maker notes;
+        try { levels = imports.levels(s); notes = imports.notes(s); }
         catch (IOException e) { toast(e.getMessage()); return; }
+        if (notes != null) {
+            new Sheet.Level(this, s.title, notes, levels, s.level, s.tileSpeed, new Sheet.Level.Done() {
+                @Override public void set(Song level, Charter own, float at, float tileSpeed) {
+                    Prefs.set(Prefs.LEVEL, at); // the next import starts there
+                    s.tileSpeed = tileSpeed;
+                    if (level != null) { level.tileSpeed = tileSpeed; change(s, level, s.title, s.artist); return; }
+                    boolean liked = scores.favourite(s.mid);
+                    try {
+                        Song n = imports.own(s, own, at);
+                        scores.forget(new int[]{n.mid});
+                        if (liked) { scores.favourite(s.mid, false); scores.favourite(n.mid, true); }
+                        swap(s, n);
+                    } catch (IOException e) { toast(e.getMessage()); }
+                }
+            });
+            return;
+        }
         String[] names = new String[levels.size()];
         int now = 0;
         for (int i = 0; i < names.length; i++) {
@@ -459,12 +504,16 @@ public final class Shell implements Engine.Listener {
         try {
             Song s = imports.save(level, title, artist);
             if (s.mid != old.mid && scores.favourite(old.mid)) { scores.favourite(old.mid, false); scores.favourite(s.mid, true); }
-            List<Song> l = new ArrayList<>(songs);
-            l.remove(old);
-            insert(l, s);
-            songs = l;
-            select().reveal(s);
+            swap(old, s);
         } catch (IOException e) { toast(e.getMessage()); }
+    }
+
+    private void swap(Song old, Song s) {
+        List<Song> l = new ArrayList<>(songs);
+        l.remove(old);
+        insert(l, s);
+        songs = l;
+        select().reveal(s);
     }
 
     private void delete(Song s) {
@@ -542,6 +591,9 @@ public final class Shell implements Engine.Listener {
         Prefs.set(Prefs.LAST, s.mid);
         preview.stop();
         playing = waiting = true;
+        missed = null;
+        counted = null;
+        revives = 0;
         auto = Prefs.on(Prefs.AUTO);
         speed = Prefs.num(Prefs.SPEED, 1);
         play.load(s, auto, Scores.mods(auto, scores.endless, speed));
@@ -556,7 +608,9 @@ public final class Shell implements Engine.Listener {
         waiting = false;
         Engine.setFlag("autoplay", auto);
         Engine.setFlag("endless", scores.endless);
+        Engine.setFlag("revive", Prefs.on(Prefs.REVIVE));
         Engine.setSpeed(speed);
+        Engine.setTileSpeed(current.tileSpeed);
         if (current.chart != null) Engine.play(current.mid, current.chart, current.tempo);
         else Engine.play(current.mid);
     }
@@ -587,19 +641,44 @@ public final class Shell implements Engine.Listener {
         if (!resumed) play.pause();
     }
 
+    @Override public void onMissed(Engine.Result r) {
+        if (!playing) { Engine.quit(); return; }
+        missed = r;
+        play.offer(r.score, r.tiles);
+        if (!resumed) endRun(); // nobody is there to answer
+    }
+
+    /** Goes on after a miss. The run counts up to its first revive, and is recorded right then. */
+    public void revive() {
+        if (counted == null) counted = record(missed);
+        revives++;
+        Engine.revive(true);
+    }
+
+    public void endRun() { Engine.revive(false); }
+
+    private Scores.Run record(Engine.Result r) {
+        before = scores.best(r.mid);
+        Scores.Run run = new Scores.Run(r, auto, scores.endless, speed);
+        if (!auto && run.tiles > 0) scores.add(r.mid, run);
+        return run;
+    }
+
     @Override public void onFinished(Engine.Result r) {
         if (!playing) return;
         playing = false;
-        int before = scores.best(r.mid);
-        Scores.Run run = new Scores.Run(r, auto, scores.endless, speed);
-        if (!auto && run.tiles > 0) scores.add(r.mid, run);
+        Scores.Run run = counted != null ? counted : record(r);
+        String after = counted == null ? null : "Revived" + (revives > 1 ? " " + revives + " times" : "") + " and got to " + (r.tiles == 1 ? "1 tile" : Ui.group(r.tiles) + " tiles");
         play.ended();
         stage.setVisibility(View.VISIBLE);
         if (stack.peek() instanceof ResultsScreen) stage.removeView(stack.pop());
-        show(new ResultsScreen(this, current, run, before));
+        show(new ResultsScreen(this, current, run, before, after));
         applySettings();
         preview.play(current);
     }
+
+    /** Whether the app is in front and no song is being played. */
+    public boolean active() { return resumed && !playing; }
 
     // ---- host callbacks
 

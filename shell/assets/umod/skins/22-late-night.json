@@ -1,0 +1,21 @@
+{
+ "name": "Late night",
+ "tile": "#8F8375",
+ "tileRadius": 0.08,
+ "tileGap": 0.03,
+ "board": "#000000",
+ "board2": "#0B0908",
+ "line": "#26211C",
+ "holdHead": "#8F8375",
+ "holdBody": "#62574A",
+ "holdMark": "#0F0C09",
+ "holdOn": "#C98F4E",
+ "hit": "#C98F4E",
+ "miss": "#B5473C",
+ "accent": "#C9A36E",
+ "bg": "#0C0A08",
+ "radius": 8,
+ "slant": 0.12,
+ "effects": false,
+ "lineWidth": 0.8
+}

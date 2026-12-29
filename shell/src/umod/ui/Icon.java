@@ -17,6 +17,7 @@ public final class Icon {
         P.setStrokeCap(Paint.Cap.ROUND);
         P.setStrokeJoin(Paint.Join.ROUND);
         add("play", "M 8 5 L 19 12 L 8 19 Z");
+        add("stop", "M 7 7 L 17 7 L 17 17 L 7 17 Z");
         add("back", "M 15 5 L 8 12 L 15 19");
         add("search", "O 10.5 10.5 6 M 15 15 L 20 20");
         add("random", "M 3 7 L 7 7 L 15 17 L 20 17 M 17 14 L 20 17 L 17 20 M 3 17 L 7 17 L 9.5 14 M 12.5 10 L 15 7 L 20 7 M 17 4 L 20 7 L 17 10");

@@ -170,7 +170,7 @@ public final class SelectScreen extends Screen implements Carousel.Listener {
         boolean typed = !query.text.trim().isEmpty();
         emptyTitle.setText(typed ? "Nothing matches" : query.group == 1 ? "No favourites yet" : query.group == 2 ? "No songs played yet" : query.group == Query.IMPORTED ? "No imported songs yet" : "You have played everything");
         emptyText.setText(typed ? "Try fewer words. Filters look like stars>5, bpm<200, speed>=8, len>60, tiles>500 or holds=0."
-                : query.group == 1 ? "Select a song and tap the heart on its card." : query.group == 2 ? "Songs you finish are collected here." : query.group == Query.IMPORTED ? "Pick a MIDI file or a recording and it is turned into a piano song you can play." : "Every song has at least one run.");
+                : query.group == 1 ? "Hold a song to add it, or select it and tap the heart on its card." : query.group == 2 ? "Songs you finish are collected here." : query.group == Query.IMPORTED ? "Pick a MIDI file or a recording and it is turned into a piano song you can play." : "Every song has at least one run.");
     }
 
     private void chooseMods() {
@@ -179,9 +179,9 @@ public final class SelectScreen extends Screen implements Carousel.Listener {
             @Override public void set(boolean v) { Prefs.set(Prefs.AUTO, v); markMods(); }
         }), new Rows.Switch(getContext(), "Endless", "After three stars the song starts over and earns crowns until you miss. Scores have a list of their own", Prefs.on(Prefs.ENDLESS), new Rows.OnFlag() {
             @Override public void set(boolean v) { Prefs.set(Prefs.ENDLESS, v); shell.scores.endless = v; markMods(); refresh(); }
-        }), new Rows.Slide(getContext(), "Speed", 0.5f, 1.5f, Prefs.num(Prefs.SPEED, 1), false, 0.05f, new Rows.OnNum() {
+        }), new Rows.Slide(getContext(), "Speed", 0.5f, 1.5f, Prefs.num(Prefs.SPEED, 1), false, 0.01f, new Rows.OnNum() {
             @Override public void set(float v, boolean done) { if (done) { Prefs.set(Prefs.SPEED, v); markMods(); } }
-        }), new Label(getContext(), "Runs slower than 1x are kept but never count as your best.", 13, Label.DIM));
+        }).nudge(), new Label(getContext(), "Runs slower than 1x are kept but never count as your best.", 13, Label.DIM));
     }
 
     private void markMods() {
@@ -210,6 +210,7 @@ public final class SelectScreen extends Screen implements Carousel.Listener {
     }
 
     @Override public void activated(Song s) { closeKeyboard(); shell.play(s); }
+    @Override public void held(Song s) { closeKeyboard(); shell.menu(s); }
 
     private void closeKeyboard() {
         search.clearFocus();

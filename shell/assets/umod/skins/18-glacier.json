@@ -1,0 +1,23 @@
+{
+ "name": "Glacier",
+ "tile": "#2F7FB2",
+ "tileGrad": true,
+ "tile2": "#154E7A",
+ "tileRadius": 0.1,
+ "tileGap": 0.05,
+ "board": "#F6FBFF",
+ "board2": "#CBE5F4",
+ "line": "#A9CFE4",
+ "holdHead": "#1A5684",
+ "holdBody": "#6FAFD3",
+ "holdMark": "#FFFFFF",
+ "holdOn": "#D9541E",
+ "hit": "#D9541E",
+ "miss": "#7A1FA2",
+ "accent": "#1B6396",
+ "bg": "#E9F4FB",
+ "radius": 12,
+ "slant": 0.16,
+ "tileGloss": 0.4,
+ "surface": 0.94
+}

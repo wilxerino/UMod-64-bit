@@ -28,9 +28,17 @@ so the UI also runs as a small stand-alone app without the game. State is polled
 - `play(mid)` starts any song at once, also from inside another one. Locks, lives, currency, login and network play no part.
 - A normal run ends about a second after the song's last tile, or on a miss. The original's bonus round (tiles worth
   in-game money) is left out.
+- With the flag `revive`, a miss freezes the board and calls `onMissed` instead; `revive(true)` posts the engine's own
+  `observer_keepgame`, `revive(false)` ends the run. The shell offers it for 5 seconds and records the run at its first revive.
 - `quit()` ends the run without a result: the state goes idle and there is no `onFinished`.
 - Flags: `endless` (the song repeats for crowns until a miss), `autoplay` (perfect play), `noEffects` (default; without it
   the engine shows its own themes and changes backgrounds), `hideEngineHud` (default).
+- `setTileSpeed` makes rows taller or lower, so that tiles pass faster or slower while the song keeps its speed. Tap tiles
+  stay a quarter of the screen high; only the distance between them and the length of holds change. Below 1x a tile is taller
+  than its row, so the board hangs lower and touches are matched to the tile that is seen. The engine
+  divides the screen by a whole number of rows; `freeRows` turns that into a float everywhere.
+  The engine keeps finished rows for the next board; those made for another height are deleted. The distance above a tile where a
+  tap still counts for it is scaled along with the rows.
 - `setSpeed` scales song time, `setLaneLines` and `setHoldLabel` cover the two board elements that are not images.
 - `State.tps` is measured from the board's scrolling and `State.progress` from the chart's tile counts: both are exact.
 
@@ -49,7 +57,8 @@ zips as untrusted (path traversal, size and count limits, image bounds).
 ## Imported songs
 
 `Importer` (Android: files, decoding, threads) runs `Maker` (plain Java, so `tools/audio_bench` measures the same code on a
-PC). MIDI: `Midi` -> `Beats` when the notes ignore the file's own tempo map -> `Charter`. Recordings: `Sound` (any format
+PC). MIDI: `Midi` -> `Beats` when the notes ignore the file's own tempo map -> `Parts` (finds the tune among the instruments
+and thins the rest out; files with only a piano stay as they are) -> `Charter`. Recordings: `Sound` (any format
 the phone decodes, to 22 kHz mono) -> `Listen` (which notes sound) -> `Voices` (tune, bass, filling) -> `Beats` ->
 `Arranger` (a piano arrangement) -> `Charter`. A `Charter` makes one difficulty: a tile track with the notes to tap and a
 second track that plays by itself. Finished imports live in `filesDir/umod/imports/ID/`; ids from 2,000,000 up, scores per level.

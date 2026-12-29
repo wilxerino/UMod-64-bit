@@ -8,6 +8,8 @@ public final class Engine {
     public interface Listener {
         void onReady();
         void onStarted(int mid);
+        /** After a miss, with the flag "revive": the board stands still until revive() is called. r is the run so far. */
+        void onMissed(Result r);
         void onFinished(Result r);
     }
 
@@ -18,7 +20,7 @@ public final class Engine {
     }
 
     public static final class State {
-        public static final int IDLE = 0, LOADING = 1, WAITING = 2, PLAYING = 3, PAUSED = 4, OVER = 5;
+        public static final int IDLE = 0, LOADING = 1, WAITING = 2, PLAYING = 3, PAUSED = 4, OVER = 5, MISSED = 6;
         /** One of the above; WAITING is for the first tap. */
         public int phase;
         public int score, tiles, stars, crowns;
@@ -35,12 +37,14 @@ public final class Engine {
         void play(int mid, File chart, float[] rows);
         void pause();
         void resume();
+        void revive(boolean yes);
         void quit();
         void poll(State out);
         void applySkin();
         File overrideDir();
         void setFlag(String name, boolean on);
         void setSpeed(float times);
+        void setTileSpeed(float times);
         void setLaneLines(int argb, float width);
         void setHoldLabel(int argb);
     }
@@ -58,6 +62,8 @@ public final class Engine {
     public static void play(int mid, File chart, float[] rows) { backend.play(mid, chart, rows); }
     public static void pause() { backend.pause(); }
     public static void resume() { backend.resume(); }
+    /** Answers onMissed: goes on from the missed tile once it is tapped, or ends the run. */
+    public static void revive(boolean yes) { backend.revive(yes); }
     public static void quit() { backend.quit(); }
     public static void poll(State out) { backend.poll(out); }
     public static void applySkin() { backend.applySkin(); }
@@ -65,6 +71,8 @@ public final class Engine {
     public static void setFlag(String name, boolean on) { backend.setFlag(name, on); }
     /** Song speed, 1 = as charted. State.tps and Result.maxTps include it. */
     public static void setSpeed(float times) { backend.setSpeed(times); }
+    /** 0.5 to 2, from the next play: taller tiles that pass faster, without a change to the song. */
+    public static void setTileSpeed(float times) { backend.setTileSpeed(times); }
     /** Lines between the lanes, width as a fraction of the screen's width (0 = none). From the next play. */
     public static void setLaneLines(int argb, float width) { backend.setLaneLines(argb, width); }
     /** Colour of the "+N" shown on a finished hold tile; alpha 0 hides it. */

@@ -1,0 +1,22 @@
+{
+ "name": "Terminal",
+ "tile": "#0B1A10",
+ "tileRadius": 0,
+ "tileGap": 0.06,
+ "board": "#040805",
+ "board2": "#07120A",
+ "line": "#143D20",
+ "holdHead": "#0B1A10",
+ "holdBody": "#124A24",
+ "holdMark": "#39FF6A",
+ "holdOn": "#E8FF5A",
+ "hit": "#E8FF5A",
+ "miss": "#FF5148",
+ "accent": "#39FF6A",
+ "bg": "#06100A",
+ "radius": 0,
+ "slant": 0,
+ "tileBorder": 0.035,
+ "tileEdge": "#39FF6A",
+ "surface": 1
+}

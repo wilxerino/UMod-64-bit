@@ -1,0 +1,21 @@
+{
+ "name": "Taxi",
+ "tile": "#FFD400",
+ "tileRadius": 0.03,
+ "tileGap": 0.02,
+ "board": "#2C2C2F",
+ "board2": "#1F1F21",
+ "line": "#4A4A4E",
+ "holdHead": "#FFD400",
+ "holdBody": "#8F7A14",
+ "holdMark": "#1F1F21",
+ "holdOn": "#FFFFFF",
+ "hit": "#FFFFFF",
+ "miss": "#FF4B3E",
+ "accent": "#FFD400",
+ "bg": "#262628",
+ "radius": 2,
+ "slant": 0.38,
+ "weight": 3,
+ "density": 1.1
+}

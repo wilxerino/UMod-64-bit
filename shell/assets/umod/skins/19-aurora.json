@@ -1,0 +1,22 @@
+{
+ "name": "Aurora",
+ "tile": "#8CF2C0",
+ "tileGrad": true,
+ "tile2": "#7D86FF",
+ "tileRadius": 0.16,
+ "tileGap": 0.05,
+ "board": "#0A0E2A",
+ "board2": "#113B4C",
+ "line": "#23486A",
+ "holdHead": "#7D86FF",
+ "holdBody": "#3E4A9E",
+ "holdMark": "#D9FFEE",
+ "holdOn": "#FF9DE2",
+ "hit": "#FF9DE2",
+ "miss": "#FF5C5C",
+ "accent": "#8CF2C0",
+ "bg": "#0D1434",
+ "radius": 16,
+ "slant": 0.2,
+ "tileGloss": 0.15
+}

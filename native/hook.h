@@ -80,6 +80,14 @@ inline void* install(void* fn, const void* replacement) {
     return tramp;
 }
 
+// Replaces one instruction. Must run before other threads execute it.
+inline bool word(uint32_t* at, uint32_t value) {
+    if (!unprotect(at, 4, PROT_READ | PROT_WRITE | PROT_EXEC)) { LOGE("patch %p: mprotect", at); return false; }
+    *at = value;
+    __builtin___clear_cache((char*)at, (char*)(at + 1));
+    return unprotect(at, 4, PROT_READ | PROT_EXEC);
+}
+
 // Replaces a pointer in a (possibly RELRO) table; returns the old value.
 inline void* slot(void* at, const void* value) {
     void* old = *(void**)at;

@@ -110,6 +110,7 @@ public final class OptionsPanel extends FrameLayout {
         add(new Rows.Action(c, "edit", "HUD layout", "Move, resize and recolour it", new Runnable() {
             @Override public void run() { shell.closeOverlay(OptionsPanel.this); shell.editSkin(shell.skin, "HUD"); }
         }), "hud layout score speed position");
+        toggle("Offer a revive", "After a miss you have 5 seconds to go on. Only the part before it is scored", Prefs.REVIVE, null);
         toggle("Ask before quitting", "Confirm Quit in the pause menu", Prefs.CONFIRM_QUIT, null);
 
         section("screen", "Display");

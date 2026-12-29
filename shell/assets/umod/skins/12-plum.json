@@ -1,0 +1,22 @@
+{
+ "name": "Plum",
+ "tile": "#5B2A86",
+ "tileGrad": true,
+ "tile2": "#8A3FA0",
+ "tileRadius": 0.14,
+ "tileGap": 0.04,
+ "board": "#F4ECFB",
+ "board2": "#DCC9EE",
+ "line": "#C3ABDC",
+ "holdHead": "#5B2A86",
+ "holdBody": "#9C76C4",
+ "holdMark": "#FFFFFF",
+ "holdOn": "#FFB03A",
+ "hit": "#F08A1D",
+ "miss": "#C62828",
+ "accent": "#6A2FA0",
+ "bg": "#EFE6F8",
+ "radius": 14,
+ "slant": 0.18,
+ "surface": 0.95
+}

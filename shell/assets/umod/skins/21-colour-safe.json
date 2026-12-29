@@ -1,0 +1,20 @@
+{
+ "name": "Colour-safe",
+ "tile": "#0072B2",
+ "tileRadius": 0.05,
+ "tileGap": 0.03,
+ "board": "#FFFFFF",
+ "board2": "#EDF1F4",
+ "line": "#B9C3CB",
+ "holdHead": "#0072B2",
+ "holdBody": "#3E93C4",
+ "holdMark": "#FFFFFF",
+ "holdOn": "#E69F00",
+ "hit": "#E69F00",
+ "miss": "#1A1A1A",
+ "accent": "#005F96",
+ "bg": "#EEF3F6",
+ "radius": 6,
+ "slant": 0.1,
+ "surface": 0.97
+}

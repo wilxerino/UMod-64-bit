@@ -44,6 +44,7 @@ public final class MidiSites {
         /** How often it was played there, -1 when the site does not tell. */
         public final int plays;
         private final String path;
+        private byte[] file; // once fetched
 
         private Hit(Site site, String title, String page, int plays, String path) {
             this.site = site;
@@ -180,8 +181,17 @@ public final class MidiSites {
 
     private MidiSites() {}
 
+    /** Its MIDI file; blocks unless it was fetched before. */
+    public static byte[] fetch(Hit h, Alive alive) throws IOException {
+        synchronized (h) { if (h.file != null) return h.file; }
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        h.site.fetch(h, b, alive);
+        synchronized (h) { return h.file = b.toByteArray(); }
+    }
+
     public static void download(Hit h, File to, Alive alive) throws IOException {
-        try (OutputStream out = new FileOutputStream(to)) { h.site.fetch(h, out, alive); }
+        byte[] all = fetch(h, alive);
+        try (OutputStream out = new FileOutputStream(to)) { out.write(all); }
     }
 
     /**

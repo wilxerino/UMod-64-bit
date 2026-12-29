@@ -20,6 +20,10 @@ public final class Song {
     /** Only for imported songs (see Imports): the chart's file, and tile rows per second for every Charter.STEP rows. */
     public java.io.File chart;
     public float[] tempo;
+    /** Difficulty of an import on the slider, 0 (Easy) to 3 (Insane). */
+    public float level;
+    /** How fast the tiles of an import pass, 1 as in the game. The song plays at its own speed all the same. */
+    public float tileSpeed = 1;
     /** Lower-case text the search box looks in. */
     String text;
 

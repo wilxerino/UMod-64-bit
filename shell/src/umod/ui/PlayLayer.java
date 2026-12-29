@@ -17,9 +17,15 @@ public final class PlayLayer extends FrameLayout {
     private final Shell shell;
     private final HudView hud;
     private final Tap pause;
-    private final LinearLayout cover, menu;
+    private static final int OFFER_MS = 5000, GUARD_MS = 350;
+    private final LinearLayout cover, menu, offer;
     private final Label title, artist, status, hint, auto;
-    private final Btn cancel;
+    private final Btn cancel, revive;
+    private final Label reached;
+    private final View timer;
+    private long until; // of the offer, 0 without one
+    private int second;
+    private boolean revived;
     private final RectF box = new RectF();
     private int ink;
     private boolean live, paused;
@@ -66,8 +72,76 @@ public final class PlayLayer extends FrameLayout {
         item(Btn.MAIN, "play", "Resume", new Runnable() { @Override public void run() { resume(); } });
         item(Btn.SOFT, "retry", "Retry", new Runnable() { @Override public void run() { shell.play(shell.current); } });
         item(Btn.SOFT, "exit", "Quit", new Runnable() { @Override public void run() { quit(); } });
+
+        offer = column(new LinearLayout(getContext()) { // fingers still tapping for tiles must not answer
+            @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) { return until == 0 || until - android.os.SystemClock.uptimeMillis() > OFFER_MS - GUARD_MS; }
+        });
+        offer.setPadding(Ui.px(40), 0, Ui.px(40), 0);
+        offer.addView(new Label(getContext(), "Missed", 34, Label.TITLE), Ui.line(-1, -2, 0, 0, 0, 0, 6));
+        reached = new Label(getContext(), "", 17, Label.STRONG);
+        offer.addView(reached, Ui.line(-1, -2, 0, 0, 0, 0, 20));
+        revive = new Btn(getContext(), Btn.MAIN, "retry", "Revive", "Revive", new Runnable() { @Override public void run() { answer(true); } });
+        offer.addView(revive, Ui.line(-1, 64, 0, 0, 0, 0, 8));
+        timer = new View(getContext()) {
+            private final android.graphics.Paint p = new android.graphics.Paint();
+            @Override protected void onDraw(Canvas c) {
+                long left = until - android.os.SystemClock.uptimeMillis();
+                if (until == 0 || left <= 0) return;
+                p.setColor(Ui.faint);
+                c.drawRect(0, 0, getWidth(), getHeight(), p);
+                p.setColor(Ui.accent);
+                c.drawRect(0, 0, getWidth() * left / (float) OFFER_MS, getHeight(), p);
+                postInvalidateOnAnimation();
+            }
+        };
+        offer.addView(timer, Ui.line(-1, 4, 0, 0, 0, 0, 16));
+        offer.addView(new Btn(getContext(), Btn.SOFT, "exit", "End run", "End run", new Runnable() { @Override public void run() { answer(false); } }), Ui.line(-1, 60, 0, 0, 0, 0, 16));
+        offer.addView(new Label(getContext(), "Your score up to here is saved. What you play after a revive does not count.", 14.5f, Label.DIM), Ui.line(-1, -2, 0, 0, 0, 0, 0));
+        offer.setVisibility(GONE);
         setVisibility(GONE);
     }
+
+    /** Asks for a few seconds whether to go on after a miss. */
+    public void offer(int score, int tiles) {
+        until = android.os.SystemClock.uptimeMillis() + OFFER_MS;
+        second = 0;
+        reached.setText(revived ? "This part does not count" : (score == 1 ? "1 point, " : Ui.group(score) + " points, ") + (tiles == 1 ? "1 tile" : Ui.group(tiles) + " tiles"));
+        offer.setBackgroundColor(Ui.alpha(Ui.bg, 0.8f));
+        pause.setVisibility(GONE);
+        hud.run(false);
+        offer.setAlpha(0);
+        fade(offer, true);
+        count.run();
+    }
+
+    private final Runnable count = new Runnable() {
+        @Override public void run() {
+            if (until == 0) return;
+            long left = until - android.os.SystemClock.uptimeMillis();
+            if (left <= 0) { answer(false); return; }
+            int s = (int) ((left + 999) / 1000);
+            if (s != second) revive.set("retry", "Revive (" + s + ")", "Revive, " + s + " seconds left");
+            second = s;
+            timer.invalidate();
+            postDelayed(this, left - (s - 1) * 1000L + 1);
+        }
+    };
+
+    private void answer(boolean yes) {
+        if (until == 0) return;
+        withdraw();
+        if (!yes) { shell.endRun(); return; }
+        revived = true;
+        hint.setText("Tap the tile to go on");
+        auto.setText("Revived, not counted");
+        auto.setVisibility(VISIBLE);
+        pause.setVisibility(VISIBLE);
+        hud.run(true);
+        fade(offer, false);
+        shell.revive();
+    }
+
+    private void withdraw() { until = 0; removeCallbacks(count); }
 
     private LinearLayout column(LinearLayout l) {
         l.setOrientation(LinearLayout.VERTICAL);
@@ -101,7 +175,11 @@ public final class PlayLayer extends FrameLayout {
         }
         cover.setBackgroundColor(Ui.bg);
         menu.setBackgroundColor(Ui.alpha(Ui.bg, 0.88f));
-        live = paused = false;
+        live = paused = revived = false;
+        withdraw();
+        offer.animate().cancel();
+        offer.setVisibility(GONE);
+        hint.setText("Tap the first tile to start");
         removeCallbacks(late);
         postDelayed(late, PATIENCE_MS);
         hint.setVisibility(GONE);
@@ -139,6 +217,7 @@ public final class PlayLayer extends FrameLayout {
 
     public void ended() {
         live = paused = false;
+        withdraw();
         removeCallbacks(late);
         hud.run(false);
         setVisibility(GONE);
@@ -147,7 +226,7 @@ public final class PlayLayer extends FrameLayout {
     public boolean paused() { return paused; }
 
     public void pause() {
-        if (paused || !live) return;
+        if (paused || !live || until != 0) return; // an offer stands still anyway, and runs out
         paused = true;
         Engine.pause();
         hud.run(false);
@@ -166,12 +245,13 @@ public final class PlayLayer extends FrameLayout {
 
     private void quit() {
         Runnable go = new Runnable() { @Override public void run() { shell.leaveSong(); } };
-        if (Prefs.on(Prefs.CONFIRM_QUIT)) Sheet.confirm(shell, "Quit this song?", "A run you quit is not recorded.", "Quit", "Keep playing", true, go);
+        if (Prefs.on(Prefs.CONFIRM_QUIT)) Sheet.confirm(shell, "Quit this song?", revived ? "Your score up to the revive is already saved." : "A run you quit is not recorded.", "Quit", "Keep playing", true, go);
         else go.run();
     }
 
     public void back() {
         if (!live) shell.leaveSong();
+        else if (until != 0) answer(false);
         else if (paused) resume();
         else pause();
     }

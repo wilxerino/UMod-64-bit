@@ -1,0 +1,20 @@
+{
+ "name": "Mint chip",
+ "tile": "#3B2A25",
+ "tileRadius": 0.22,
+ "tileGap": 0.06,
+ "board": "#D6F4E6",
+ "board2": "#A6E0C8",
+ "line": "#86C9AE",
+ "holdHead": "#3B2A25",
+ "holdBody": "#7A5A4E",
+ "holdMark": "#D6F4E6",
+ "holdOn": "#F2784B",
+ "hit": "#F2784B",
+ "miss": "#C2263E",
+ "accent": "#0E6B52",
+ "bg": "#DDF3E9",
+ "radius": 18,
+ "slant": 0.06,
+ "surface": 0.95
+}

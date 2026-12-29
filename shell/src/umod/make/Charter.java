@@ -17,7 +17,7 @@ import java.util.List;
  */
 public final class Charter {
     public static final String[] LEVELS = {"Easy", "Normal", "Hard", "Insane"};
-    // Aimed at built-in charts of about 1.7, 2.8, 4.0 and 5.5 stars, with clear separation across levels
+    // Aimed at built-in charts of about 1.7, 2.8, 4.0 and 5.5 stars, with clear separation across levels. Between two levels every value is mixed
     private static final double[] ROWS = {4.0, 6.4, 8.6, 10.6};        // target rows per second
     private static final double[] MAX_RPS = {4.95, 7.45, 10.65, 13.10}; // comfortable upper rows/s per level
     private static final double[] MIN_TUNE = {0.25, 0.35, 0.45, 0.45}; // min tuneHit for a grid <= MAX_RPS to be acceptable
@@ -27,7 +27,12 @@ public final class Charter {
     private static final double[] TUNE = {1.60, 2.00, 2.50, 2.40};     // worth of a tile carrying the tune
     private static final double[] BACKING = {0.06, 0.32, 1.00, 1.45};  // worth of an accompaniment-only tile
     private static final double[] FILLED = {0.48, 0.60, 0.70, 0.76};   // target share of rows with a tile
-    private static final double[] DOUBLES = {0, 0, 0.10, 0.32};        // share of tiles as doubles (within built-in p90)
+    private static final double[] DOUBLES = {0, 0, 0.10, 0.32};  // share of tiles as doubles (within built-in p90)
+    private static final double[] NEAR = {0.32, 0.38, 0.46, 0.46};       // how far off its row, in rows, backing may be tapped
+    private static final double[] HASTE = {1.8, 1.8, 1.25, 1.25};        // extra cost of rows faster than aimed at
+    private static final double[] FULL = {0.25, 0.25, 1, 1};                // cost of more tiles than aimed at: fine on a calm grid
+    private static final double[] EMPTY = {1.2, 1.2, 3.0, 3.0};           // cost of fine grids with many empty rows
+    private static final double[] CARRY = {0.35, 0.55, 1.25, 1.25};      // worth of a grid that carries the tune
     // Max snap onto a tile row: <= 42 ms stays inside the 50 ms timing window while keeping tune on tiles
     private static final double FLAM = 0.042, BREAK = 1.2;
     private static final int ROW = 16, PART = 16, CHORD = 6, BUCKETS = 32;
@@ -60,11 +65,16 @@ public final class Charter {
         double row(double beat) { return (beat - start) * rpb; }
     }
 
+    private List<Tile> list;
+    private int total;
     private final double[] beats;
     private final int[] bars;
 
     /** @param in sorted by start, with beats set @param beats seconds of every beat @param bars the beats that begin a bar */
-    public Charter(List<Note> in, double[] beats, int[] bars, int level) {
+    public Charter(List<Note> in, double[] beats, int[] bars, int level) { this(in, beats, bars, level, false); }
+
+    /** @param level 0..3 @param own false for one of the four levels, which repeats the one below when it has nothing more to give */
+    Charter(List<Note> in, double[] beats, int[] bars, double level, boolean own) {
         this.beats = beats;
         this.bars = bars;
         List<Note> notes = thin(in);
@@ -82,9 +92,9 @@ public final class Charter {
 
         // Build levels from 0 up to `level`; if a higher level adds < 15 % tiles AND < 0.4 stars over the last kept
         // level, emit the prior level unchanged so Imports drops it as an exact duplicate.
-        Layout kept = build(notes, tune, first, last, perBeat, ternary, testBoth, 0);
-        double[] keptF = level > 0 ? summary(kept) : null;
-        for (int lvl = 1; lvl <= level; lvl++) {
+        Layout kept = build(notes, tune, first, last, perBeat, ternary, testBoth, own ? level : 0);
+        double[] keptF = level > 0 && !own ? summary(kept) : null;
+        for (int lvl = 1; lvl <= level && !own; lvl++) {
             Layout cand = build(notes, tune, first, last, perBeat, ternary, testBoth, lvl);
             double[] candF = summary(cand);
             double td = (candF[0] - keptF[0]) / Math.max(1.0, Math.max(keptF[0], candF[0]));
@@ -94,11 +104,17 @@ public final class Charter {
         write(kept);
     }
 
+    private static double mix(double[] a, double lvl) {
+        int i = (int) Math.min(a.length - 2, lvl);
+        return a[i] + (lvl - i) * (a[i + 1] - a[i]);
+    }
+
     /** Picks the grid, tiles and holds for one difficulty level without mutating `notes`. */
-    private Layout build(List<Note> notes, boolean[] tune, double first, double last, double perBeat, boolean ternary, boolean testBoth, int lvl) {
+    private Layout build(List<Note> notes, boolean[] tune, double first, double last, double perBeat, boolean ternary, boolean testBoth, double lvl) {
         // Evaluate duple/triple grids; test both when rhythm is close so 3/4, 6/8, triplets and swing land cleanly.
         // Stay at or below MAX_RPS whenever a slower grid carries the tune acceptably (track 2 keeps remaining notes exact).
         double[] duple = {0.5, 1, 2, 4, 8, 16}, triple = {0.75, 1.5, 3, 6, 12};
+        double rows = mix(ROWS, lvl), most = mix(MAX_RPS, lvl), filled = mix(FILLED, lvl);
         Layout bestSafe = null, bestAny = null;
         double leastSafe = 1e9, leastAny = 1e9;
         for (int g = 0; g < 2; g++) {
@@ -108,26 +124,25 @@ public final class Charter {
             for (double rpb : options) {
                 double rps = rpb / perBeat;
                 if (rps < 1.1 || rps > 22.0) continue;
-                double ratio = rps / ROWS[lvl];
+                double ratio = rps / rows;
                 double speedCost = Math.abs(Math.log(ratio));
                 if (speedCost > 1.05) continue;
-                if (ratio > 1.0) speedCost *= (lvl <= 1 ? 1.8 : 1.25);
+                if (ratio > 1.0) speedCost *= mix(HASTE, lvl);
                 Layout l = lay(notes, tune, rpb, first, last, lvl);
                 double fill = Math.max(0.05, l.tiles.size() / (double) l.rows);
                 // On Easy/Normal, high fill on a calm grid is fine; don't jump to 2x speed just to reduce fill
-                double fillErr = (lvl <= 1 && fill > FILLED[lvl]) ? 0.25 * Math.log(fill / FILLED[lvl]) : Math.abs(Math.log(fill / FILLED[lvl]));
+                double fillErr = fill > filled ? mix(FULL, lvl) * Math.log(fill / filled) : Math.abs(Math.log(fill / filled));
                 // Avoid overly fine grids with <50% fill that turn taps into holds and starve double tiles
-                double lowFillPen = fill < 0.50 ? (0.50 - fill) * (lvl >= 2 ? 3.0 : 1.2) : 0.0;
-                double tuneW = lvl == 0 ? 0.35 : lvl == 1 ? 0.55 : 1.25;
-                double cost = speedCost + 0.85 * fillErr + lowFillPen - tuneW * l.tuneHit + subPen;
+                double lowFillPen = fill < 0.50 ? (0.50 - fill) * mix(EMPTY, lvl) : 0.0;
+                double cost = speedCost + 0.85 * fillErr + lowFillPen - mix(CARRY, lvl) * l.tuneHit + subPen;
                 int minTiles = Math.min(8, Math.max(2, notes.size() / 4));
-                boolean okTune = l.tuneHit >= MIN_TUNE[lvl] && l.tiles.size() >= minTiles;
-                if (rps <= MAX_RPS[lvl] && okTune && cost < leastSafe) {
+                boolean okTune = l.tuneHit >= mix(MIN_TUNE, lvl) && l.tiles.size() >= minTiles;
+                if (rps <= most && okTune && cost < leastSafe) {
                     leastSafe = cost; bestSafe = l;
                 }
                 double missPen = l.tuneHit < 0.20 ? 4.0 * (0.20 - l.tuneHit) : 0.0;
                 if (l.tiles.size() < minTiles) missPen += 3.0;
-                double overPen = rps > MAX_RPS[lvl] ? 1.8 * Math.log(rps / MAX_RPS[lvl]) : 0.0;
+                double overPen = rps > most ? 1.8 * Math.log(rps / most) : 0.0;
                 if (cost + missPen + overPen < leastAny) {
                     leastAny = cost + missPen + overPen; bestAny = l;
                 }
@@ -168,7 +183,7 @@ public final class Charter {
         return new double[]{list.size(), st};
     }
 
-    private Layout lay(List<Note> notes, boolean[] tune, double rpb, double first, double last, int lvl) {
+    private Layout lay(List<Note> notes, boolean[] tune, double rpb, double first, double last, double lvl) {
         Layout l = new Layout();
         l.rpb = rpb;
         double origin = Math.rint(first * rpb), shift = first * rpb - origin; // a pickup far off the grid moves it
@@ -178,6 +193,7 @@ public final class Charter {
         float mean = 0;
         for (Note n : notes) mean += n.loud / notes.size();
         if (mean < 1e-6f) mean = 0.5f;
+        double backNear = mix(NEAR, lvl), tuneWorth = mix(TUNE, lvl), backing = mix(BACKING, lvl);
         int tuneTotal = 0, tunePlaced = 0;
         for (int i = 0; i < notes.size(); i++) {
             Note n = notes.get(i);
@@ -186,7 +202,6 @@ public final class Charter {
             int r = (int) Math.max(0, Math.min(l.rows - 1, Math.rint(x)));
             double at = at(beats, l.start + r / rpb), off = Math.abs(at - n.start), near = Math.abs(x - r);
             // Tune notes snap up to FLAM (42 ms); backing stays tight (<= 38 ms) so off-grid notes keep exact track-2 timing
-            double backNear = lvl >= 2 ? 0.46 : lvl == 1 ? 0.38 : 0.32;
             double backOff = 0.038;
             if (i > 0 && (tune[i] ? (off > FLAM || near > 0.48) : (near > backNear || off > backOff))) {
                 l.free.add(n);
@@ -198,7 +213,7 @@ public final class Charter {
             double loudScale = tune[i]
                 ? Math.max(0.85, Math.min(1.15, 0.85 + 0.25 * n.loud / mean))
                 : Math.max(0.55, Math.min(1.45, 0.55 + 0.50 * n.loud / mean));
-            double worth = loudScale * (tune[i] ? TUNE[lvl] * (1.0 - off / FLAM * 0.20) : BACKING[lvl]);
+            double worth = loudScale * (tune[i] ? tuneWorth * (1.0 - off / FLAM * 0.20) : backing);
             if (tune[i] && !t.tune) { t.tune = true; t.weight = 0; }
             if (tune[i] || !t.tune) t.weight = Math.max(t.weight, worth);
             t.notes.add(n);
@@ -220,7 +235,7 @@ public final class Charter {
         Tile[] c = new Tile[l.rows];
         int n = 0;
         Tile end = null;
-        double pen = PEN[lvl], apart = APART[lvl], exp = EXP[lvl];
+        double pen = mix(PEN, lvl), apart = mix(APART, lvl), exp = mix(EXP, lvl);
         for (Tile t : slots) if (t != null) {
             for (int j = n - 1; j >= 0 && t.at - c[j].at < 2; j--) {
                 double v = c[j].best - pen * Math.pow(apart / Math.max(0.01, t.at - c[j].at), exp);
@@ -273,11 +288,11 @@ public final class Charter {
     }
 
     /** Holds every tile until the next, except over silence, and settles which of its notes the player plays. */
-    private void lengths(Layout l, int lvl) {
+    private void lengths(Layout l, double lvl) {
         List<Tile> tiles = l.tiles;
         for (int i = 0; i < tiles.size(); i++) tiles.get(i).len = (i + 1 < tiles.size() ? tiles.get(i + 1).row : l.rows + 8) - tiles.get(i).row;
-        if (lvl == 3) {
-            pulseInsane(l);
+        if (lvl > 2) {
+            pulse(l, lvl - 2);
             tiles = l.tiles;
             for (int i = 0; i < tiles.size(); i++) tiles.get(i).len = (i + 1 < tiles.size() ? tiles.get(i + 1).row : l.rows + 8) - tiles.get(i).row;
         }
@@ -309,17 +324,24 @@ public final class Charter {
     }
 
     /**
-     * On Insane, turns sustained multi-row holds (2..6 rows) into rhythmic accompaniment pulses using only notes already
+     * From Hard to Insane, turns more and more sustained multi-row holds (2..6 rows) into rhythmic accompaniment pulses using only notes already
      * sounding in that chord, so Insane hits ~5.5 stars and ~25% holds without adding any out-of-chord notes.
      */
-    private void pulseInsane(Layout l) {
+    private void pulse(Layout l, double share) {
         List<Tile> src = l.tiles;
         if (src.isEmpty()) return;
+        double least = -1; // the strongest tiles come first: bars that sound alike have the same strengths
+        if (share < 1) {
+            double[] w = new double[src.size()];
+            for (int i = 0; i < w.length; i++) w[i] = src.get(i).weight;
+            Arrays.sort(w);
+            least = w[(int) ((1 - share) * (w.length - 1))];
+        }
         List<Tile> out = new ArrayList<>(src.size() * 2);
         for (int i = 0; i < src.size(); i++) {
             Tile t = src.get(i);
             out.add(t);
-            if (t.len < 2 || t.len > 6 || i + 1 >= src.size()) continue;
+            if (t.len < 2 || t.len > 6 || i + 1 >= src.size() || t.weight < least) continue;
             // Only pulse chords with >= 2 distinct pitches so we alternate voices (low repeat%, musical arpeggio)
             java.util.LinkedHashMap<Integer, Note> byPitch = new java.util.LinkedHashMap<>();
             int top = 0;
@@ -371,17 +393,17 @@ public final class Charter {
     }
 
     /** Double tiles on the strongest chords of the harder levels. */
-    private void pairs(List<Tile> tiles, int lvl) {
-        if (DOUBLES[lvl] <= 0) return;
+    private void pairs(List<Tile> tiles, double lvl) {
+        if (mix(DOUBLES, lvl) <= 0) return;
         List<Tile> strong = new ArrayList<>();
         for (Tile t : tiles) if (t.len == 1 && t.notes.size() >= 2) strong.add(t);
         Collections.sort(strong, new Comparator<Tile>() { @Override public int compare(Tile a, Tile b) { return Double.compare(b.weight, a.weight); } });
-        int left = (int) (tiles.size() * DOUBLES[lvl]);
+        int left = (int) (tiles.size() * mix(DOUBLES, lvl));
         java.util.HashSet<Integer> taken = new java.util.HashSet<>();
         for (Tile t : strong) {
             if (left <= 0) break;
             if (lvl < 3 && (taken.contains(t.row - 1) || taken.contains(t.row + 1))) continue;
-            if (lvl == 3 && taken.contains(t.row - 1) && taken.contains(t.row - 2)) continue; // at most 2 consecutive doubles on Insane
+            if (lvl >= 3 && taken.contains(t.row - 1) && taken.contains(t.row - 2)) continue; // at most 2 consecutive doubles on Insane
             taken.add(t.row);
             t.pair = true;
             left--;
@@ -457,7 +479,9 @@ public final class Charter {
             double from = l.start + i * STEP / l.rpb, till = from + STEP / l.rpb;
             tempo[i] = (float) Math.max(1, Math.min(24, STEP / Math.max(1e-3, at(beats, till) - at(beats, from))));
         }
-        facts(tiles, total);
+        list = tiles;
+        this.total = total;
+        facts();
     }
 
     /** Seconds of a beat position, continued evenly past the ends of the grid. */
@@ -563,7 +587,8 @@ public final class Charter {
 
     private static final String[] NAMES = {"c", "#c", "d", "#d", "e", "f", "#f", "g", "#g", "a", "#a", "b"};
 
-    static String name(int pitch) {
+    /** What the game calls a piano key, 21 to 108. */
+    public static String name(int pitch) {
         String n = NAMES[pitch % 12];
         int octave = pitch / 12 - 4; // 60 is c1
         return octave > 0 ? n + octave : octave == 0 ? n : n.toUpperCase(java.util.Locale.ROOT) + octave;
@@ -579,7 +604,8 @@ public final class Charter {
     }
 
     /** The same numbers tools/song_index.py works out for the game's songs. */
-    private void facts(List<Tile> list, int total) {
+    private void facts() {
+        tiles = holds = 0;
         double[] row = new double[total + 1];
         for (int i = 0; i < total; i++) row[i + 1] = row[i] + 1 / tempo[i / STEP];
         double seconds = row[total];
